@@ -1,0 +1,234 @@
+@page
+@model licos_fe.Pages.Member.CertificateDetailModel
+@{
+    ViewData["Title"] = "Chi tiết chứng chỉ";
+}
+
+<style>
+    .detail-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding-bottom: 50px;
+    }
+
+    .cert-image-container {
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 12px;
+        overflow: hidden;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        text-align: center;
+    }
+
+    .cert-image-container img {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .info-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .competition-name {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: #212529;
+        margin-bottom: 10px;
+    }
+
+    .recipient-name {
+        font-size: 1.3rem;
+        color: #495057;
+        margin-bottom: 20px;
+        border-left: 4px solid #007bff;
+        padding-left: 15px;
+    }
+
+    .cert-desc {
+        color: #6c757d;
+        line-height: 1.6;
+        margin-bottom: 30px;
+        font-size: 1.1rem;
+    }
+
+    .team-section {
+        margin-top: 30px;
+        padding-top: 30px;
+        border-top: 1px solid #eee;
+    }
+
+    .member-badge {
+        display: inline-block;
+        background: #f1f3f5;
+        border: 1px solid #ced4da;
+        padding: 8px 15px;
+        border-radius: 8px;
+        margin-right: 10px;
+        margin-bottom: 10px;
+    }
+
+    .member-name {
+        font-weight: 700;
+        color: #212529;
+    }
+
+    .member-role {
+        font-size: 0.85rem;
+        color: #6c757d;
+        display: block;
+    }
+
+    .action-bar {
+        display: flex;
+        gap: 15px;
+        margin-top: 30px;
+    }
+
+    .btn-download {
+        background: #007bff;
+        color: #fff;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: 0.2s;
+    }
+
+    .btn-download:hover {
+        background: #0056b3;
+        color: #fff;
+        transform: translateY(-2px);
+    }
+</style>
+
+<div class="container py-4 detail-container">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/Member/MyCertificates@(Model.FromUserId.HasValue ? $"?userId={Model.FromUserId}" : "")">@(Model.FromUserId.HasValue ? "Danh sách chứng chỉ" : "Chứng chỉ của tôi")</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Xem chi tiết</li>
+        </ol>
+    </nav>
+
+    <div id="detailContent">
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2">Đang tải chi tiết chứng chỉ...</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const bearerToken = '@Model.AccessToken';
+
+    function getAuthHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${bearerToken}`
+        };
+    }
+
+    function showPageAlert(message, type) {
+        const content = document.getElementById("detailContent");
+        content.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show shadow-sm" role="alert">
+                ${message}
+                <button class="btn-close" data-bs-dismiss="alert"></button>
+            </div>`;
+    }
+
+    async function extractError(res) {
+        try {
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (json.errors) return Object.values(json.errors).flat().join('<br>');
+                if (json.title) return json.title;
+                return text || 'Đã xảy ra lỗi không xác định.';
+            } catch (e) {
+                return text || 'Đã xảy ra lỗi không xác định.';
+            }
+        } catch {
+            return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+        }
+    }
+
+    async function loadDetail() {
+        const content = document.getElementById("detailContent");
+        
+        // Trích xuất 'code' từ URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const code = urlParams.get('code');
+        
+        if (!code) {
+            showPageAlert('Thiếu mã chứng chỉ.', 'warning');
+            return;
+        }
+
+        try {
+            const res = await fetch(`?handler=Detail&code=${encodeURIComponent(code)}`);
+            
+            if (!res.ok) {
+                const errText = await extractError(res);
+                showPageAlert(errText, 'danger');
+                return;
+            }
+
+            const data = await res.json();
+
+            let teamHtml = '';
+            if (data.isTeam) {
+                teamHtml = `
+                    <div class="team-section">
+                        <h5 class="fw-bold mb-3">Thông tin đội</h5>
+                        <p class="text-muted mb-4">${data.teamDescription || 'Không có mô tả nào được cung cấp.'}</p>
+                        
+                        <h6 class="fw-bold mb-3">Thành viên đội</h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            ${data.teamMembers.map(m => `
+                                <div class="member-badge border-0 bg-light shadow-sm">
+                                    <span class="member-name">${m.fullName}</span>
+                                    <span class="member-role">${m.role || 'Thành viên'}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            content.innerHTML = `
+                <div class="cert-image-container">
+                    ${data.certificateImageUrl ? `<img src="${data.certificateImageUrl}" alt="Certificate">` : `<div class="py-5 text-muted">Không tìm thấy hình ảnh chứng chỉ gốc.</div>`}
+                </div>
+
+                <div class="info-card border-0 shadow-sm rounded-4">
+                    <div class="competition-name">${data.competitionName}</div>
+                    <div class="recipient-name">Trao cho: <strong>${data.issuedToName}</strong></div>
+
+                    <p class="cert-desc">${data.certificateDescription || 'Chứng chỉ này ghi nhận sự tham gia/thành tích của người nhận trong cuộc thi.'}</p>
+
+                    ${teamHtml}
+
+                    <div class="action-bar mt-4">
+                        <a href="?handler=DownloadPdf&code=${encodeURIComponent(code)}" class="btn btn-download shadow-sm d-flex align-items-center gap-2" id="btnDownloadPdf" style="display: ${data.canDownload ? 'flex' : 'none'} !important;">
+                            <i class="bi bi-file-earmark-pdf"></i> Tải xuống PDF
+                        </a>
+                        <a href="/Member/MyCertificates@(Model.FromUserId.HasValue ? $"?userId={Model.FromUserId}" : "")" class="btn btn-outline-secondary btn-lg border-2" style="border-radius: 8px;">
+                            Quay lại danh sách
+                        </a>
+                    </div>
+                </div>
+            `;
+
+        } catch (err) {
+            showPageAlert('Đã xảy ra lỗi mạng khi tải chi tiết chứng chỉ.', 'danger');
+        }
+    }
+
+    loadDetail();
+</script>
+}

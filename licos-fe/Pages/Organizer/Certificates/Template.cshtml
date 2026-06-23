@@ -1,0 +1,829 @@
+@page "{competitionId:guid}"
+@using System.Text.Json
+@model licos_fe.Pages.Organizer.Certificates.TemplateModel
+@{
+    ViewData["Title"] = "Trình thiết kế Chứng chỉ";
+    Layout = null; 
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LICOS</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0f2f5; height: 100vh; overflow: hidden; }
+        .builder-container { display: flex; height: 100vh; flex-direction: column; }
+        header { background: white; border-bottom: 1px solid #dee2e6; padding: 0.75rem 1.5rem; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+        
+        .main-workspace { flex: 1; display: flex; overflow: hidden; position: relative; }
+        .canvas-area { flex: 1; background: #e9ecef; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 3rem; position: relative; }
+        
+        .certificate-canvas { 
+            width: 100%; 
+            max-width: 1000px; 
+            aspect-ratio: 1.414 / 1; 
+            background: white; 
+            box-shadow: 0 1rem 3rem rgba(0,0,0,0.1); 
+            position: relative; 
+            overflow: hidden; 
+            user-select: none;
+        }
+
+        .canvas-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
+        
+        .draggable-field { 
+            position: absolute; 
+            cursor: move; 
+            padding: 4px; 
+            border: 1px dashed transparent; 
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .draggable-field:hover { border: 1px dashed #0d6efd; background: rgba(13, 110, 253, 0.05); }
+        .draggable-field.selected { border: 2px solid #0d6efd; background: rgba(13, 110, 253, 0.1); z-index: 20; }
+        
+        .resize-handle {
+            position: absolute;
+            right: -2px;
+            top: 0;
+            bottom: 0;
+            width: 8px;
+            cursor: ew-resize;
+            background-color: transparent;
+            z-index: 25;
+            display: none;
+        }
+        .draggable-field.selected .resize-handle {
+            display: block;
+            background-color: rgba(13, 110, 253, 0.2);
+        }
+        .resize-handle:hover {
+            background-color: #0d6efd;
+        }
+        
+        .text-content {
+            width: 100%;
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 1.2;
+        }
+        
+        aside { width: 300px; background: white; border-left: 1px solid #dee2e6; display: flex; flex-direction: column; }
+        .field-list { padding: 1.5rem; flex: 1; overflow-y: auto; }
+        .field-item { 
+            display: flex; align-items: center; gap: 0.75rem; 
+            padding: 1rem; background: #f8f9fa; border: 1px solid #dee2e6; 
+            border-radius: 0.5rem; margin-bottom: 0.75rem; cursor: grab; transition: all 0.2s;
+        }
+        .field-item:hover { background: #e9ecef; }
+        .field-item-disabled { opacity: 0.5; cursor: not-allowed !important; filter: grayscale(1); }
+        .field-in-use { border-color: #0d6efd; background: #f0f7ff; }
+        .btn-remove-sidebar { display: none; margin-left: auto; line-height: 1; }
+        .field-in-use .btn-remove-sidebar { display: block; }
+        
+        .styling-toolbar {
+            position: absolute; top: 1.5rem; left: 50%; transform: translateX(-50%);
+            background: white; padding: 0.5rem; border-radius: 0.75rem; 
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.1); display: flex; gap: 0.5rem; align-items: center; z-index: 200;
+        }
+
+        .qr-placeholder { background: #f1f4f6; display: flex; align-items: center; justify-content: center; border: 1px solid #ced4da; }
+
+        #upload-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.8); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 50;
+        }
+
+        .loader-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(4px);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+        .loader-card {
+            background: white; padding: 2rem; border-radius: 1rem;
+            box-shadow: 0 1rem 3rem rgba(0,0,0,0.1);
+            display: flex; flex-direction: column; align-items: center; gap: 1rem;
+        }
+
+        .info-tooltip-trigger {
+            cursor: help;
+            font-size: 1.1rem;
+            color: #6c757d;
+            vertical-align: middle;
+            margin-left: 4px;
+            transition: color 0.2s;
+        }
+        .info-tooltip-trigger:hover {
+            color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <div class="builder-container">
+        <header>
+            <div class="d-flex align-items-center gap-3">
+                <a asp-page="./Index" asp-route-competitionId="@Model.CompetitionId" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined fs-5">arrow_back</span>
+                    Quay lại danh sách
+                </a>
+                <input type="text" id="template-name" class="form-control form-control-sm fw-bold border-0 bg-light px-3" placeholder="Nhập tên mẫu..." style="width: 300px; font-size: 1.1rem;" value="@(Model.TemplateData?.TemplateName ?? "Mẫu chưa đặt tên")" maxlength="200" @(Model.TemplateData?.IsLocked == true ? "disabled" : "") />
+            </div>
+            <div class="d-flex gap-2">
+                @Html.AntiForgeryToken()
+                <button id="btn-demo" class="btn btn-outline-primary" disabled>Xem trước</button>
+                @if (Model.TemplateData?.IsLocked != true)
+                {
+                    <span id="save-status-text" class="text-muted small d-none me-2">Đã lưu tự động</span>
+                    <button id="save-btn" class="btn btn-primary d-flex align-items-center gap-2 px-4 shadow-sm">
+                        <span class="material-symbols-outlined fs-5">save</span>
+                        Lưu mẫu
+                    </button>
+                }
+                else
+                {
+                    <div class="badge bg-warning text-dark d-flex align-items-center px-3">
+                        <span class="material-symbols-outlined fs-6 me-1">lock</span>
+                        Chế độ chỉ đọc
+                    </div>
+                }
+            </div>
+        </header>
+
+        <div class="main-workspace">
+            <main class="canvas-area">
+                <div class="styling-toolbar shadow-sm border d-none" id="toolbar">
+                    <select id="font-family" class="form-select form-select-sm" style="width: 120px;">
+                        <option value="Arial">Arial</option>
+                    </select>
+                    <input type="number" id="font-size" class="form-control form-control-sm" value="24" style="width: 60px;">
+                    <input type="color" id="font-color" class="form-control form-control-color form-control-sm" value="#000000">
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-outline-secondary" id="btn-bold" title="Đậm"><i class="material-symbols-outlined fs-6">format_bold</i></button>
+                        <button class="btn btn-sm btn-outline-secondary" id="btn-italic" title="Nghiêng"><i class="material-symbols-outlined fs-6">format_italic</i></button>
+                    </div>
+                    <div class="btn-group d-none" id="text-align-group">
+                        <button class="btn btn-sm btn-outline-secondary active" id="btn-align-center" data-align="center" title="Căn giữa"><i class="material-symbols-outlined fs-6">format_align_center</i></button>
+                        <button class="btn btn-sm btn-outline-secondary" id="btn-align-left" data-align="left" title="Căn trái"><i class="material-symbols-outlined fs-6">format_align_left</i></button>
+                        <button class="btn btn-sm btn-outline-secondary" id="btn-align-right" data-align="right" title="Căn phải"><i class="material-symbols-outlined fs-6">format_align_right</i></button>
+                    </div>
+                </div>
+
+                <div id="cert-canvas" class="certificate-canvas">
+                    <img id="bg-preview" class="canvas-background d-none" />
+                    @if (Model.TemplateData?.IsLocked != true)
+                    {
+                        <div id="upload-overlay">
+                            <i class="material-symbols-outlined fs-1 text-primary mb-2">upload_file</i>
+                            <p class="text-muted small">Tải lên ảnh nền (PNG/JPG)</p>
+                            <input type="file" id="bg-upload" class="d-none" accept="image/*" />
+                            <button class="btn btn-sm btn-primary" onclick="document.getElementById('bg-upload').click()">Chọn tệp</button>
+                        </div>
+                    }
+                </div>
+            </main>
+
+            <aside>
+                <div class="field-list">
+                    <div class="d-flex align-items-center mb-3">
+                        <p class="text-uppercase text-muted fw-bold mb-0" style="font-size: 0.7rem; letter-spacing: 0.05rem;">Các trường có sẵn</p>
+                        <span class="material-symbols-outlined info-tooltip-trigger" 
+                              data-bs-toggle="tooltip" 
+                              data-bs-placement="top" 
+                              title="Hệ thống sẽ tự động điều chỉnh kích thước văn bản để vừa với khung (cỡ chữ tối thiểu: 12pt). Vui lòng điều chỉnh độ rộng của khung văn bản để đảm bảo hiển thị tốt nhất.">
+                            info
+                        </span>
+                    </div>
+                    
+                    <div class="field-item" draggable="true" data-field="WinnerName">
+                        <i class="material-symbols-outlined text-primary">person</i>
+                        <span class="small fw-bold">Tên người nhận</span>
+                        <button class="btn btn-sm text-danger p-0 btn-remove-sidebar" onclick="removeFieldFromSidebar('WinnerName', event)"><i class="material-symbols-outlined fs-5">close</i></button>
+                    </div>
+                    <div class="field-item" draggable="true" data-field="CompetitionName">
+                        <i class="material-symbols-outlined text-primary">emoji_events</i>
+                        <span class="small fw-bold">Tên cuộc thi</span>
+                        <button class="btn btn-sm text-danger p-0 btn-remove-sidebar" onclick="removeFieldFromSidebar('CompetitionName', event)"><i class="material-symbols-outlined fs-5">close</i></button>
+                    </div>
+                    <div class="field-item" draggable="true" data-field="PrizeName">
+                        <i class="material-symbols-outlined text-primary">workspace_premium</i>
+                        <span class="small fw-bold">Tên giải thưởng</span>
+                        <button class="btn btn-sm text-danger p-0 btn-remove-sidebar" onclick="removeFieldFromSidebar('PrizeName', event)"><i class="material-symbols-outlined fs-5">close</i></button>
+                    </div>
+                    <div class="field-item" draggable="true" data-field="IssueDate">
+                        <i class="material-symbols-outlined text-primary">calendar_today</i>
+                        <span class="small fw-bold">Ngày cấp</span>
+                        <button class="btn btn-sm text-danger p-0 btn-remove-sidebar" onclick="removeFieldFromSidebar('IssueDate', event)"><i class="material-symbols-outlined fs-5">close</i></button>
+                    </div>
+                    <div class="field-item" draggable="true" data-field="QRCode">
+                        <i class="material-symbols-outlined text-primary">qr_code_2</i>
+                        <span class="small fw-bold">Mã QR xác thực</span>
+                        <span class="material-symbols-outlined info-tooltip-trigger ms-auto me-2" 
+                              style="font-size: 1rem;"
+                              data-bs-toggle="tooltip" 
+                              data-bs-placement="top" 
+                              title="Mã QR này dùng để xác thực. Người nhận có thể quét mã để kiểm tra tính xác thực của chứng chỉ trên trang web này.">
+                            info
+                        </span>
+                        <button class="btn btn-sm text-danger p-0 btn-remove-sidebar" onclick="removeFieldFromSidebar('QRCode', event)"><i class="material-symbols-outlined fs-5">close</i></button>
+                    </div>
+                </div>
+                <div class="p-4 border-top bg-light">
+                    <div class="card card-body p-2 border-dashed text-center">
+                         <span class="text-muted small">Kéo thả tệp để thay đổi ảnh nền</span>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmModalLabel" aria-hidden="true" style="z-index: 1060;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-0 pb-0 pt-4 px-4 d-flex justify-content-center">
+                    <div id="globalConfirmIconContainer" class="rounded-circle bg-warning-subtle d-flex align-items-center justify-content-center text-warning d-none" style="width: 64px; height: 64px;">
+                        <span id="globalConfirmIcon" class="material-symbols-outlined" style="font-size: 32px; font-variation-settings: 'FILL' 1;">warning</span>
+                    </div>
+                </div>
+                <div class="modal-body px-4 pt-3 pb-2 text-center">
+                    <h5 class="modal-title fw-bold text-dark mb-2" id="globalConfirmTitle">Xác nhận hành động</h5>
+                    <p id="globalConfirmMessage" class="text-secondary mb-0">Bạn có chắc chắn muốn thực hiện?</p>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-3 d-flex gap-2">
+                    <button type="button" class="btn btn-light bg-white border text-secondary flex-grow-1 py-2 fw-semibold" data-bs-dismiss="modal" id="globalConfirmCancelBtn">Hủy</button>
+                    <button type="button" class="btn btn-primary flex-grow-1 py-2 fw-bold shadow-sm" id="globalConfirmSubmitBtn">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed top-0 end-0 p-3 mt-5" style="z-index: 1055;">
+        <div id="globalErrorToast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="globalErrorToastBody"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+        <div id="globalSuccessToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="globalSuccessToastBody"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-overlay" class="loader-backdrop d-none">
+        <div class="loader-card">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                <span class="visually-hidden">Đang tải...</span>
+            </div>
+            <h2 id="loading-text" class="fw-bold mb-0">Thiết kế Mẫu Chứng chỉ</h2>
+            <p class="text-muted small mb-0">Tùy chỉnh giao diện chứng chỉ của bạn bằng cách kéo thả.</p>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/global-error-handler.js"></script>
+    <script>
+        const competitionId = '@Model.CompetitionId';
+        const initialTemplateData = @Html.Raw(JsonSerializer.Serialize(Model.TemplateData));
+        const isLocked = @(Model.TemplateData?.IsLocked == true ? "true" : "false");
+
+        const canvas = document.getElementById('cert-canvas');
+        const bgUpload = document.getElementById('bg-upload');
+        const bgPreview = document.getElementById('bg-preview');
+        const uploadOverlay = document.getElementById('upload-overlay');
+        const templateNameInput = document.getElementById('template-name');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const fieldsOnCanvas = [];
+        let selectedField = null;
+
+        function hasBackground() {
+            return !bgPreview.classList.contains('d-none') && bgPreview.src !== "";
+        }
+
+        function updateActionButtons() {
+            const hasBg = hasBackground();
+            const btnSave = document.getElementById('save-btn');
+            const btnDemo = document.getElementById('btn-demo');
+            if (btnSave && !isLocked) btnSave.disabled = !hasBg;
+            if (btnDemo) btnDemo.disabled = !hasBg;
+        }
+
+        function updateFieldListUI() {
+            const hasBg = hasBackground();
+            updateActionButtons();
+            document.querySelectorAll('.field-item').forEach(item => {
+                const fieldType = item.dataset.field;
+                const isInUse = fieldsOnCanvas.some(f => f.type === fieldType);
+
+                if (!hasBg) {
+                    item.classList.add('field-item-disabled');
+                    item.classList.remove('field-in-use');
+                    item.draggable = false;
+                } else if (isInUse) {
+                    item.classList.add('field-in-use');
+                    item.classList.remove('field-item-disabled');
+                    item.draggable = false;
+                } else {
+                    item.classList.remove('field-item-disabled', 'field-in-use');
+                    item.draggable = true;
+                }
+            });
+        }
+
+        // Initialization Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize Bootstrap tooltips
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+
+            if (initialTemplateData) {
+                console.log("Loading existing template:", initialTemplateData);
+                
+                // 1. Set Background
+                if (initialTemplateData.BackgroundImageUrl) {
+                    bgPreview.onload = () => {
+                        canvas.style.aspectRatio = `${bgPreview.naturalWidth} / ${bgPreview.naturalHeight}`;
+                    };
+                    bgPreview.src = initialTemplateData.BackgroundImageUrl;
+                    bgPreview.classList.remove('d-none');
+                    if (uploadOverlay) uploadOverlay.classList.add('d-none');
+                    updateFieldListUI();
+                }
+
+                // 2. Add Fields
+                if (initialTemplateData.Fields && initialTemplateData.Fields.length > 0) {
+                    initialTemplateData.Fields.forEach(field => {
+                        if (field.FieldName === 'CustomText') return; // TODO: Future development - Temporarily disabled
+                        const style = JSON.parse(field.Style || '{}');
+                        const label = field.FieldName === 'QRCode' ? '' : field.FieldName;
+                        const w = field.Width > 0 ? field.Width : (field.FieldName === 'QRCode' ? 10 : 25);
+                        addFieldToCanvas(field.FieldName, label, field.X, field.Y, style, w, false, true);
+                    });
+                }
+            }
+            updateFieldListUI();
+        });
+
+        function removeFieldFromSidebar(type, event) {
+            if (event) event.stopPropagation();
+            
+            const index = fieldsOnCanvas.findIndex(f => f.type === type);
+            if (index !== -1) {
+                if (isLocked) {
+                    window.showGlobalError("Không thể chỉnh sửa mẫu đã bị khóa.");
+                    return;
+                }
+                const fieldData = fieldsOnCanvas[index];
+                fieldData.el.remove();
+                fieldsOnCanvas.splice(index, 1);
+                
+                if (selectedField?.type === type) {
+                    selectedField = null;
+                    document.getElementById('toolbar').classList.add('d-none');
+                }
+                
+                updateFieldListUI();
+            }
+        }
+
+        // Background Upload Logic
+        if (bgUpload) {
+            bgUpload.onchange = e => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                loadingText.innerText = 'Đang xử lý ảnh...';
+                loadingOverlay.classList.remove('d-none');
+
+                const reader = new FileReader();
+                reader.onload = () => {
+                    bgPreview.onload = () => {
+                        canvas.style.aspectRatio = `${bgPreview.naturalWidth} / ${bgPreview.naturalHeight}`;
+                        loadingOverlay.classList.add('d-none');
+                    };
+                    bgPreview.src = reader.result;
+                    bgPreview.classList.remove('d-none');
+                    if (uploadOverlay) uploadOverlay.classList.add('d-none');
+                    updateFieldListUI();
+                };
+                reader.onerror = () => {
+                    loadingOverlay.classList.add('d-none');
+                    window.showGlobalError("Đọc tệp thất bại.");
+                };
+                reader.readAsDataURL(file);
+            };
+        }
+
+        // Drag & Drop Implementation
+        document.querySelectorAll('.field-item').forEach(item => {
+            item.ondragstart = (e) => {
+                if (isLocked) {
+                    window.showGlobalError("Không thể chỉnh sửa mẫu đã bị khóa.");
+                    e.preventDefault();
+                    return;
+                }
+                
+                if (!hasBackground()) {
+                    window.showGlobalError("Vui lòng tải lên ảnh nền trước!");
+                    e.preventDefault();
+                    return;
+                }
+                
+                const fieldType = item.dataset.field;
+                if (fieldsOnCanvas.some(f => f.type === fieldType)) {
+                    window.showGlobalError("Trường này đã có trên vùng thiết kế.");
+                    e.preventDefault();
+                    return;
+                }
+
+                e.dataTransfer.setData('field', fieldType);
+                // Only take the text content from the span, excluding the icon
+                const label = item.querySelector('span').innerText;
+                e.dataTransfer.setData('label', label);
+
+                // Disable the default "tiny popup" ghost image by setting an empty drag image
+                const img = new Image();
+                img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+                e.dataTransfer.setDragImage(img, 0, 0);
+            };
+        });
+
+        canvas.ondragover = e => e.preventDefault();
+        canvas.ondrop = e => {
+            e.preventDefault();
+            const fieldType = e.dataTransfer.getData('field');
+            const label = e.dataTransfer.getData('label');
+            if(!fieldType) return;
+
+            // Extra safety check for double drops
+            if (fieldsOnCanvas.some(f => f.type === fieldType)) return;
+
+            const rect = canvas.getBoundingClientRect();
+            // Drop position is relative to canvas. Adjust so center of the new field lands around the cursor
+            // For text fields we default to 25% width
+            const defaultWidth = fieldType === 'QRCode' ? 10 : 25;
+            const x = ((e.clientX - rect.left) / rect.width) * 100 - (defaultWidth / 2);
+            const y = ((e.clientY - rect.top) / rect.height) * 100 - 5; // Offset roughly to account for height
+
+            addFieldToCanvas(fieldType, label, x, y, null, defaultWidth);
+            updateFieldListUI();
+        };
+
+        function addFieldToCanvas(type, label, x, y, style = null, widthPercent = 25, autoSelect = true, isLoading = false) {
+            const el = document.createElement('div');
+            el.className = 'draggable-field';
+            if (isLocked) el.style.cursor = 'default';
+            
+            // We use relative positioning for both directions
+            el.style.left = x + '%';
+            if (isLoading) {
+                // When loading, Y is the bottom position (as saved). 
+                // We use bottom relative to the top of the canvas.
+                el.style.bottom = (100 - y) + '%';
+                el.style.top = 'auto';
+            } else {
+                el.style.top = y + '%';
+            }
+            
+            el.style.width = widthPercent + '%';
+            el.style.alignItems = 'flex-end'; // Align content to the bottom
+
+            let contentWrapper = document.createElement('div');
+            contentWrapper.className = 'text-content';
+
+            if (type === 'QRCode') {
+                contentWrapper.innerHTML = `<div class="qr-placeholder" style="width: 100%; height: 100%; aspect-ratio: 1/1;"><i class="material-symbols-outlined">qr_code_2</i></div>`;
+                // Keep aspect ratio roughly square for the preview field itself
+                setTimeout(() => {
+                    el.style.height = (widthPercent * canvas.clientWidth / 100) + 'px'; 
+                }, 10);
+            } else {
+                contentWrapper.innerText = style?.text || label;
+                contentWrapper.style.textAlign = style?.textAlign || 'center';
+            }
+
+            el.appendChild(contentWrapper);
+
+            // Add resize handle
+            const resizeHandle = document.createElement('div');
+            resizeHandle.className = 'resize-handle';
+            el.appendChild(resizeHandle);
+            
+            const currentCanvasWidth = canvas.clientWidth || 1000;
+            if (style) {
+                el.style.fontFamily = style.fontFamily || 'Arial';
+                // Scale back the normalized (1000px based) font size to current canvas width
+                const displayFontSize = isLoading ? (parseFloat(style.fontSize) / 1000 * currentCanvasWidth) : parseFloat(style.fontSize);
+                el.style.fontSize = displayFontSize + 'px';
+                el.style.color = style.color || '#000000';
+                if (style.fontWeight === 'bold') el.style.fontWeight = 'bold';
+                if (style.fontStyle === 'italic') el.style.fontStyle = 'italic';
+                
+                // Track style with original (unscaled if creating, scaled if loading) size for saving
+                style.fontSize = isLoading ? parseFloat(style.fontSize) : (displayFontSize / currentCanvasWidth * 1000);
+            } else {
+                // Default style for new fields
+                el.style.fontFamily = 'Arial';
+                el.style.fontSize = '24px';
+                el.style.color = '#000000';
+            }
+
+            el.onclick = (e) => {
+                e.stopPropagation();
+                selectField(el, type);
+            };
+
+            // Dragging Logic
+            let isDragging = false;
+            let grabOffsetX = 0;
+            let grabOffsetY = 0;
+            contentWrapper.onmousedown = (e) => {
+                if (isLocked) return;
+                isDragging = true;
+                const rect = el.getBoundingClientRect();
+                grabOffsetX = e.clientX - rect.left;
+                grabOffsetY = e.clientY - rect.top;
+                
+                const onMouseMove = (me) => {
+                    if (!isDragging) return;
+                    const canvasRect = canvas.getBoundingClientRect();
+                    const newX = ((me.clientX - grabOffsetX - canvasRect.left) / canvasRect.width) * 100;
+                    const newY = ((me.clientY - grabOffsetY - canvasRect.top) / canvasRect.height) * 100;
+                    el.style.left = Math.max(0, Math.min(100, newX)) + '%';
+                    el.style.top = Math.max(0, Math.min(100, newY)) + '%';
+                    el.style.bottom = 'auto'; // Switch to top-based dragging
+                };
+                if (!isLocked) {
+                    window.addEventListener('mousemove', onMouseMove);
+                    window.addEventListener('mouseup', () => {
+                        isDragging = false;
+                        window.removeEventListener('mousemove', onMouseMove);
+                    });
+                }
+            };
+
+            // Resizing Logic
+            let isResizing = false;
+            resizeHandle.onmousedown = (e) => {
+                if (isLocked) return;
+                e.stopPropagation(); // prevent dragging
+                isResizing = true;
+                const startX = e.clientX;
+                const startWidthPercent = parseFloat(el.style.width);
+                const rect = canvas.getBoundingClientRect();
+
+                const onMouseMove = (me) => {
+                    if (!isResizing) return;
+                    const deltaX = me.clientX - startX;
+                    const deltaPercent = (deltaX / rect.width) * 100;
+                    let newWidth = startWidthPercent + deltaPercent;
+                    if (newWidth < 5) newWidth = 5; // Minimum 5% width
+                    if (newWidth > 100) newWidth = 100;
+                    
+                    el.style.width = newWidth + '%';
+                    
+                    if (type === 'QRCode') {
+                         el.style.height = (newWidth * canvas.clientWidth / 100) + 'px'; 
+                    }
+                };
+                if (!isLocked) {
+                    window.addEventListener('mousemove', onMouseMove);
+                    window.addEventListener('mouseup', () => {
+                        isResizing = false;
+                        window.removeEventListener('mousemove', onMouseMove);
+                    });
+                }
+            };
+
+            canvas.appendChild(el);
+            const normalized24 = (24 / currentCanvasWidth * 1000);
+
+            fieldsOnCanvas.push({ 
+                el, 
+                type, 
+                style: style || { fontSize: normalized24, color: '#000000', fontFamily: 'Arial' } 
+            });
+            if (autoSelect) selectField(el, type);
+        }
+
+        function syncToolbar(style) {
+            const currentCanvasWidth = canvas.clientWidth || 1000;
+            document.getElementById('font-family').value = style.fontFamily || 'Arial';
+            // Show logical font size (unscaled to 1000px)
+            document.getElementById('font-size').value = Math.round(parseFloat(style.fontSize) / 1000 * currentCanvasWidth) || 24;
+            document.getElementById('font-color').value = style.color || '#000000';
+            
+            const btnBold = document.getElementById('btn-bold');
+            const btnItalic = document.getElementById('btn-italic');
+            
+            if (style.fontWeight === 'bold') btnBold.classList.replace('btn-outline-secondary', 'btn-secondary');
+            else btnBold.classList.replace('btn-secondary', 'btn-outline-secondary');
+            
+            if (style.fontStyle === 'italic') btnItalic.classList.replace('btn-outline-secondary', 'btn-secondary');
+            else btnItalic.classList.replace('btn-secondary', 'btn-outline-secondary');
+
+            document.querySelectorAll('#text-align-group button').forEach(b => b.classList.remove('active'));
+            if (style.textAlign === 'left') document.getElementById('btn-align-left').classList.add('active');
+            else if (style.textAlign === 'right') document.getElementById('btn-align-right').classList.add('active');
+            else document.getElementById('btn-align-center').classList.add('active'); // default
+        }
+
+        function selectField(el, type) {
+            if (selectedField) selectedField.el.classList.remove('selected');
+            selectedField = fieldsOnCanvas.find(f => f.el === el);
+            el.classList.add('selected');
+            
+            document.getElementById('toolbar').classList.remove('d-none');
+            
+            syncToolbar(selectedField.style);
+            
+            if (type !== 'QRCode') {
+                document.getElementById('text-align-group').classList.remove('d-none');
+            } else {
+                document.getElementById('text-align-group').classList.add('d-none');
+            }
+        }
+
+        // Toolbar Interaction
+        document.getElementById('font-family').onchange = e => { if (selectedField) { selectedField.style.fontFamily = e.target.value; selectedField.el.style.fontFamily = e.target.value; } };
+        document.getElementById('font-size').oninput = e => { 
+            if (selectedField) { 
+                const newSize = parseFloat(e.target.value) || 24;
+                const currentCanvasWidth = canvas.clientWidth || 1000;
+                // Store normalized size in the style object
+                selectedField.style.fontSize = (newSize / currentCanvasWidth * 1000);
+                // Set absolute size in the UI for visual feedback
+                selectedField.el.style.fontSize = newSize + 'px'; 
+            } 
+        };
+        document.getElementById('font-color').oninput = e => { if (selectedField) { selectedField.style.color = e.target.value; selectedField.el.style.color = e.target.value; } };
+
+        document.getElementById('btn-bold').onclick = function() {
+            if (!selectedField) return;
+            const isBold = selectedField.style.fontWeight === 'bold';
+            selectedField.style.fontWeight = isBold ? 'normal' : 'bold';
+            selectedField.el.style.fontWeight = selectedField.style.fontWeight;
+            syncToolbar(selectedField.style);
+        };
+
+        document.getElementById('btn-italic').onclick = function() {
+            if (!selectedField) return;
+            const isItalic = selectedField.style.fontStyle === 'italic';
+            selectedField.style.fontStyle = isItalic ? 'normal' : 'italic';
+            selectedField.el.style.fontStyle = selectedField.style.fontStyle;
+            syncToolbar(selectedField.style);
+        };
+
+        document.querySelectorAll('#text-align-group button').forEach(btn => {
+            btn.onclick = function() {
+                if (!selectedField) return;
+                const align = this.dataset.align;
+                selectedField.style.textAlign = align;
+                const contentWrapper = selectedField.el.querySelector('.text-content');
+                if (contentWrapper) {
+                    contentWrapper.style.textAlign = align;
+                }
+                syncToolbar(selectedField.style);
+            };
+        });
+
+        canvas.onclick = () => {
+            if (selectedField) selectedField.el.classList.remove('selected');
+            selectedField = null;
+            document.getElementById('toolbar').classList.add('d-none');
+        };
+
+        // Preview Logic
+        document.getElementById('btn-demo').onclick = async () => {
+            loadingText.innerText = 'Đang tạo bản xem trước...';
+            loadingOverlay.classList.remove('d-none');
+
+            try {
+                const payload = {
+                    backgroundBase64: bgPreview.src,
+                    fields: fieldsOnCanvas.map(f => {
+                        const rect = canvas.getBoundingClientRect();
+                        const elRect = f.el.getBoundingClientRect();
+                        const yBottom = ((elRect.bottom - rect.top) / rect.height) * 100;
+                        
+                        return {
+                            fieldName: f.type,
+                            x: parseFloat(f.el.style.left) || 0,
+                            y: yBottom,
+                            width: parseFloat(f.el.style.width) || 0,
+                            height: 0, 
+                            style: JSON.stringify(f.style)
+                        };
+                    })
+                };
+
+                const resp = await fetch(`?handler=Preview`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (resp.ok) {
+                    const blob = await resp.blob();
+                    const url = URL.createObjectURL(blob);
+                    window.open(url, '_blank');
+                } else {
+                    window.showGlobalError('Tạo bản xem trước thất bại');
+                }
+            } catch (err) {
+                console.error(err);
+                window.showGlobalError('Connectivity error');
+            } finally {
+                loadingOverlay.classList.add('d-none');
+            }
+        };
+
+        // Save Logic
+        document.getElementById('save-btn').onclick = async () => {
+            const name = templateNameInput.value.trim();
+            if(!name) {
+                window.showGlobalError("Vui lòng nhập tên mẫu.");
+                return;
+            }
+
+            const confirmed = await window.showGlobalConfirm(
+                'Lưu thay đổi mẫu?',
+                'Bạn có chắc chắn muốn lưu thiết kế hiện tại không? Hành động này sẽ cập nhật cấu hình mẫu.',
+                { confirmText: 'Lưu mẫu', confirmButtonClass: 'btn-primary', icon: 'warning' }
+            );
+
+            if (!confirmed) return;
+
+            loadingText.innerText = 'Đang lưu mẫu...';
+            loadingOverlay.classList.remove('d-none');
+
+            try {
+                const formData = new FormData();
+                formData.append('TemplateId', initialTemplateData?.CertificateTemplateId || '');
+                formData.append('CompetitionId', competitionId);
+                formData.append('templateName', name);
+                if (bgUpload.files[0]) formData.append('background', bgUpload.files[0]);
+
+                fieldsOnCanvas.forEach((f, i) => {
+                    const rect = canvas.getBoundingClientRect();
+                    const elRect = f.el.getBoundingClientRect();
+                    const yBottom = ((elRect.bottom - rect.top) / rect.height) * 100;
+
+                    formData.append(`fields[${i}].fieldName`, f.type);
+                    formData.append(`fields[${i}].x`, parseFloat(f.el.style.left) || 0);
+                    formData.append(`fields[${i}].y`, yBottom);
+                    formData.append(`fields[${i}].width`, parseFloat(f.el.style.width) || 0);
+                    formData.append(`fields[${i}].height`, 0);
+                    
+                    const styleToSave = { ...f.style };
+                    if (f.type === 'CustomText') {
+                        styleToSave.text = f.el.querySelector('.text-content').innerText;
+                    }
+                    formData.append(`fields[${i}].style`, JSON.stringify(styleToSave));
+                });
+
+                const resp = await fetch(`?handler=Save`, {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    body: formData
+                });
+
+                if (resp.ok) {
+                    window.location.href = `/Organizer/Certificates/Index/${competitionId}`;
+                } else {
+                    const err = await resp.json();
+                    let msg = err.message || err.detail || err.title || 'Lỗi không xác định';
+                    window.showGlobalError('Lưu thất bại: ' + msg);
+                }
+            } catch (err) {
+                console.error(err);
+                window.showGlobalError('Connectivity error');
+            } finally {
+                loadingOverlay.classList.add('d-none');
+            }
+        };
+    </script>
+</body>
+</html>

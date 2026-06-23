@@ -1,0 +1,326 @@
+@model licos_fe.Pages.V2.Competitions.CompetitionOrgV2FormInput
+@using System
+@using System.Collections.Generic
+@using licos_fe.Competitions.Models
+
+@{
+    var candidates = (ViewData["OrganizerJudgeCandidates"] as IReadOnlyCollection<OrganizerJudgeCandidateDto>) ?? [];
+    var selectedJudgeIds = new HashSet<Guid>(Model.OrganizerJudgeUserIds ?? []);
+    var normalizedEvaluationMode = string.IsNullOrWhiteSpace(Model.EvaluationModeCode)
+        ? "ORGANIZER_ONLY"
+        : Model.EvaluationModeCode.Trim().ToUpperInvariant();
+    var isLikeOnlyMode = string.Equals(normalizedEvaluationMode, "LIKE_ONLY", StringComparison.OrdinalIgnoreCase);
+    var showOrganizerJudgeSection = !isLikeOnlyMode;
+    var isParticipationModeEditable = ViewData.TryGetValue("IsParticipationModeEditable", out var editableObj)
+        && editableObj is bool editableValue
+            ? editableValue
+            : true;
+    var criterionRows = new List<licos_fe.Pages.V2.Competitions.ScoringCriterionV2Input>(Model.ScoringCriteria ?? []);
+    if (criterionRows.Count == 0 && !isLikeOnlyMode)
+    {
+        criterionRows.Add(licos_fe.Pages.V2.Competitions.ScoringCriterionV2Input.CreateDefault(sortOrder: 1));
+    }
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<input asp-for="TimeZoneId" type="hidden" />
+<input asp-for="VersionToken" type="hidden" />
+<input asp-for="BannerId" type="hidden" />
+
+<div class="v2-org-card mb-4">
+    <div class="v2-org-card-header">
+        <h5 class="mb-0">Thông tin cơ bản</h5>
+    </div>
+    <div class="v2-org-card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="CompetitionCode" class="form-label"></label>
+                <input asp-for="CompetitionCode" class="form-control" />
+                <span asp-validation-for="CompetitionCode" class="text-danger"></span>
+            </div>
+            <div class="col-md-8">
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="form-control" />
+                <span asp-validation-for="Title" class="text-danger"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Summary" class="form-label"></label>
+                <textarea asp-for="Summary" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Summary" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Description" class="form-label"></label>
+                <textarea asp-for="Description" class="form-control" rows="4"></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="RulesText" class="form-label"></label>
+                <textarea asp-for="RulesText" class="form-control" rows="4"></textarea>
+                <span asp-validation-for="RulesText" class="text-danger"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="SubmissionDriveUrl" class="form-label"></label>
+                <input asp-for="SubmissionDriveUrl" class="form-control" placeholder="https://..." />
+                <span asp-validation-for="SubmissionDriveUrl" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="v2-org-card mb-4">
+    <div class="v2-org-card-header">
+        <h5 class="mb-0">Cấu hình</h5>
+    </div>
+    <div class="v2-org-card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="ParticipationModeCode" class="form-label"></label>
+                <select asp-for="ParticipationModeCode"
+                        class="form-select"
+                        data-org-participation
+                        disabled="@(!isParticipationModeEditable)">
+                    <option value="INDIVIDUAL">Cá nhân (INDIVIDUAL)</option>
+                    <option value="TEAM">Đội nhóm (TEAM)</option>
+                </select>
+                <span asp-validation-for="ParticipationModeCode" class="text-danger"></span>
+                @if (!isParticipationModeEditable)
+                {
+                    <input type="hidden" name="Input.ParticipationModeCode" value="@Model.ParticipationModeCode" />
+                    <div class="form-text text-muted">`ParticipationModeCode` chỉ được chỉnh khi trạng thái hiệu lực là `DRAFT`.</div>
+                }
+            </div>
+            <div class="col-md-4">
+                <label asp-for="EvaluationModeCode" class="form-label"></label>
+                <select asp-for="EvaluationModeCode" class="form-select" data-org-evaluation>
+                    <option value="ORGANIZER_ONLY">Chỉ ban tổ chức (ORGANIZER_ONLY)</option>
+                    <option value="LIKE_ONLY">Chỉ bình chọn (LIKE_ONLY)</option>
+                    <option value="WEIGHTED">Kết hợp trọng số (WEIGHTED)</option>
+                </select>
+                <span asp-validation-for="EvaluationModeCode" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="FundingSourceCode" class="form-label"></label>
+                <select asp-for="FundingSourceCode" class="form-select">
+                    <option value="LAB">Ngân sách Lab (LAB)</option>
+                    <option value="SELF_RAISED">Tự huy động (SELF_RAISED)</option>
+                </select>
+                <span asp-validation-for="FundingSourceCode" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-3">
+                <label asp-for="OrganizerWeightPct" class="form-label"></label>
+                <input asp-for="OrganizerWeightPct" class="form-control" type="number" step="0.01" data-org-weight="organizer" />
+                <span asp-validation-for="OrganizerWeightPct" class="text-danger"></span>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="LikeWeightPct" class="form-label"></label>
+                <input asp-for="LikeWeightPct" class="form-control" type="number" step="0.01" data-org-weight="like" />
+                <span asp-validation-for="LikeWeightPct" class="text-danger"></span>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="MinTeamMembers" class="form-label"></label>
+                <input asp-for="MinTeamMembers" class="form-control" type="number" data-org-team-size="min" />
+                <span asp-validation-for="MinTeamMembers" class="text-danger"></span>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="MaxTeamMembers" class="form-label"></label>
+                <input asp-for="MaxTeamMembers" class="form-control" type="number" data-org-team-size="max" />
+                <span asp-validation-for="MaxTeamMembers" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-3">
+                <label asp-for="MaxTeams" class="form-label"></label>
+                <input asp-for="MaxTeams" class="form-control" type="number" min="1" step="1" data-org-team-size="teams" />
+                <span asp-validation-for="MaxTeams" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-4">
+                <label asp-for="TotalBudgetVnd" class="form-label"></label>
+                <input asp-for="TotalBudgetVnd" asp-format="{0:0}" class="form-control" type="number" min="0" step="1000" />
+                <span asp-validation-for="TotalBudgetVnd" class="text-danger"></span>
+            </div>
+            <div class="col-md-8 @(showOrganizerJudgeSection ? string.Empty : "d-none")"
+                 data-org-organizer-judge-section>
+                <label class="form-label">Phân công giám khảo tổ chức</label>
+                <div class="v2-org-candidate-box">
+                    @if (candidates.Count == 0)
+                    {
+                        <div class="text-muted small">Không tìm thấy ứng viên giám khảo nào.</div>
+                    }
+                    else
+                    {
+                        @foreach (var candidate in candidates)
+                        {
+                            var isChecked = selectedJudgeIds.Contains(candidate.UserId);
+                            var displayName = string.IsNullOrWhiteSpace(candidate.FullName)
+                                ? candidate.Email
+                                : $"{candidate.FullName} ({candidate.Email})";
+
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       name="Input.OrganizerJudgeUserIds"
+                                       value="@candidate.UserId"
+                                       id="judge-@candidate.UserId"
+                                       checked="@isChecked"
+                                       disabled="@(!showOrganizerJudgeSection)" />
+                                <label class="form-check-label" for="judge-@candidate.UserId">@displayName</label>
+                            </div>
+                        }
+                    }
+                </div>
+                <span asp-validation-for="OrganizerJudgeUserIds" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="v2-org-card mb-4" id="timeline">
+    <div class="v2-org-card-header">
+        <h5 class="mb-0">Lịch trình</h5>
+        <small class="text-muted">Tất cả thời gian được nhập theo múi giờ của bạn (@Model.TimeZoneId).</small>
+    </div>
+    <div class="v2-org-card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="RegistrationOpenAt" class="form-label"></label>
+                <input asp-for="RegistrationOpenAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
+                <span asp-validation-for="RegistrationOpenAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="RegistrationCloseAt" class="form-label"></label>
+                <input asp-for="RegistrationCloseAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
+                <span asp-validation-for="RegistrationCloseAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="SubmissionOpenAt" class="form-label"></label>
+                <input asp-for="SubmissionOpenAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
+                <span asp-validation-for="SubmissionOpenAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="SubmissionCloseAt" class="form-label"></label>
+                <input asp-for="SubmissionCloseAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
+                <span asp-validation-for="SubmissionCloseAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="VotingOpenAt" class="form-label"></label>
+                <input asp-for="VotingOpenAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" data-org-voting="open" />
+                <span asp-validation-for="VotingOpenAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="VotingCloseAt" class="form-label"></label>
+                <input asp-for="VotingCloseAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" data-org-voting="close" />
+                <span asp-validation-for="VotingCloseAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="ExpectedResultsPublishedAt" class="form-label">Thời gian dự kiến công bố kết quả <span class="text-danger">*</span></label>
+                <input asp-for="ExpectedResultsPublishedAt" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
+                <span asp-validation-for="ExpectedResultsPublishedAt" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="AppealReceptionDays" class="form-label">Số ngày tiếp nhận khiếu nại <span class="text-danger">*</span></label>
+                <input asp-for="AppealReceptionDays" class="form-control" type="number" min="1" step="1" />
+                <span asp-validation-for="AppealReceptionDays" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="form-text mt-2">
+            <code>AppealReceptionDays</code> phải là số dương.
+        </div>
+    </div>
+</div>
+
+<div class="v2-org-card mb-4" data-org-criteria-section>
+    <div class="v2-org-card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Tiêu chí chấm điểm</h5>
+        <button type="button"
+                class="btn btn-sm btn-outline-primary @(isLikeOnlyMode ? "d-none" : string.Empty)"
+                data-org-add-criterion
+                disabled="@isLikeOnlyMode">
+            Thêm tiêu chí
+        </button>
+    </div>
+    <div class="v2-org-card-body">
+        <div class="alert alert-info py-2 mb-3 @(isLikeOnlyMode ? string.Empty : "d-none")" data-org-criteria-like-only-note>
+            Chế độ <code>LIKE_ONLY</code> không dùng tiêu chí chấm điểm. Hệ thống sẽ lưu danh sách tiêu chí rỗng.
+        </div>
+
+        <div class="d-flex flex-column gap-3 @(isLikeOnlyMode ? "d-none" : string.Empty)" data-org-criteria-rows data-org-criteria-editor>
+            @for (var i = 0; i < criterionRows.Count; i++)
+            {
+                <div class="border rounded-3 p-3" data-org-criterion-row>
+                    <div class="row g-2">
+                        <div class="col-md-2">
+                            <label class="form-label">Mã</label>
+                            <input name="Input.ScoringCriteria[@i].CriterionCode" value="@criterionRows[i].CriterionCode" class="form-control form-control-sm" maxlength="40" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Tên</label>
+                            <input name="Input.ScoringCriteria[@i].CriterionName" value="@criterionRows[i].CriterionName" class="form-control form-control-sm" maxlength="200" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Mô tả</label>
+                            <input name="Input.ScoringCriteria[@i].Description" value="@criterionRows[i].Description" class="form-control form-control-sm" maxlength="1000" />
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label">Tối đa</label>
+                            <input name="Input.ScoringCriteria[@i].MaxScore" value="@criterionRows[i].MaxScore.ToString("0.##")" class="form-control form-control-sm" type="number" step="0.01" min="0" />
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label">Trọng số</label>
+                            <input name="Input.ScoringCriteria[@i].WeightPct" value="@criterionRows[i].WeightPct.ToString("0.##")" class="form-control form-control-sm" type="number" step="0.01" min="0" />
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label">Thứ tự</label>
+                            <input name="Input.ScoringCriteria[@i].SortOrder" value="@criterionRows[i].SortOrder" class="form-control form-control-sm" type="number" min="1" />
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end justify-content-between gap-2">
+                            <div class="form-check mb-1">
+                                <input name="Input.ScoringCriteria[@i].IsActive" class="form-check-input" type="checkbox" value="true" checked="@criterionRows[i].IsActive" />
+                                <label class="form-check-label">Hoạt động</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-org-remove-criterion>Xóa</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<template id="org-v2-criterion-template">
+    <div class="border rounded-3 p-3" data-org-criterion-row>
+        <div class="row g-2">
+            <div class="col-md-2">
+                <label class="form-label">Mã</label>
+                <input name="Input.ScoringCriteria[__INDEX__].CriterionCode" class="form-control form-control-sm" maxlength="40" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Tên</label>
+                <input name="Input.ScoringCriteria[__INDEX__].CriterionName" class="form-control form-control-sm" maxlength="200" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Mô tả</label>
+                <input name="Input.ScoringCriteria[__INDEX__].Description" class="form-control form-control-sm" maxlength="1000" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">Tối đa</label>
+                <input name="Input.ScoringCriteria[__INDEX__].MaxScore" class="form-control form-control-sm" type="number" step="0.01" min="0" value="100" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">Trọng số</label>
+                <input name="Input.ScoringCriteria[__INDEX__].WeightPct" class="form-control form-control-sm" type="number" step="0.01" min="0" value="0" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">Thứ tự</label>
+                <input name="Input.ScoringCriteria[__INDEX__].SortOrder" class="form-control form-control-sm" type="number" min="1" value="__ORDER__" />
+            </div>
+            <div class="col-md-2 d-flex align-items-end justify-content-between gap-2">
+                <div class="form-check mb-1">
+                    <input name="Input.ScoringCriteria[__INDEX__].IsActive" class="form-check-input" type="checkbox" value="true" checked="checked" />
+                    <label class="form-check-label">Hoạt động</label>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-org-remove-criterion>Xóa</button>
+            </div>
+        </div>
+    </div>
+</template>

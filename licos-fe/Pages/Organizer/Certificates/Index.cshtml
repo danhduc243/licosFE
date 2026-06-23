@@ -1,0 +1,180 @@
+@page "{competitionId:guid?}"
+@model licos_fe.Pages.Organizer.Certificates.IndexModel
+@{
+    ViewData["Title"] = "Danh sách Chứng chỉ";
+}
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    
+    .material-symbols-outlined {
+        font-family: 'Material Symbols Outlined' !important;
+        font-weight: normal;
+        font-style: normal;
+        line-height: 1;
+        letter-spacing: normal;
+        text-transform: none;
+        display: inline-block;
+        white-space: nowrap;
+        word-wrap: normal;
+        direction: ltr;
+        -webkit-font-feature-settings: 'liga';
+        -webkit-font-smoothing: antialiased;
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    
+    .card-template {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .card-template:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+    }
+    .template-preview {
+        height: 160px;
+        background: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+    }
+    .template-preview img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .status-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        font-size: 0.7rem;
+    }
+</style>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex flex-column align-items-center justify-content-center" style="z-index: 9999;">
+    <div class="spinner-border text-light mb-2" role="status"></div>
+    <div id="loading-text" class="text-light fw-bold">Đang xóa mẫu...</div>
+</div>
+
+<div class="container py-4 font-display">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">Quản lý Chứng chỉ</h2>
+            <p class="text-muted small mb-0">Quản lý mẫu và cấp chứng chỉ cho người tham gia.</p>
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model.CompetitionId.HasValue && Model.CompetitionId != Guid.Empty)
+            {
+                <a asp-page="/Competitions/PrizeManagement" asp-route-id="@Model.CompetitionId" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined fs-5">arrow_back</span>
+                    Quay lại Giải thưởng
+                </a>
+            }
+            <a asp-page="./Template" asp-route-competitionId="@Model.CompetitionId" class="btn btn-primary d-flex align-items-center gap-2 px-4 shadow-sm">
+                <span class="material-symbols-outlined fs-5">add_circle</span>
+                Tạo mẫu mới
+            </a>
+        </div>
+    </div>
+
+
+    @if (Model.Templates == null || !Model.Templates.Any())
+    {
+        <div class="card border-dashed p-5 text-center mt-4">
+            <div class="mb-3">
+                <span class="material-symbols-outlined text-muted" style="font-size: 4rem;">verified</span>
+            </div>
+            <h5 class="fw-bold">Không tìm thấy mẫu nào</h5>
+            <p class="text-muted">Bạn chưa tạo mẫu chứng chỉ nào.</p>
+            <div class="mt-3">
+                 <a asp-page="./Template" asp-route-competitionId="@Model.CompetitionId" class="btn btn-primary px-4 fw-bold">Bắt đầu ngay</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var template in Model.Templates)
+            {
+                <div class="col">
+                    <div class="card shadow-sm h-100 card-template">
+                        <div class="template-preview">
+                            @if (!string.IsNullOrEmpty(template.BackgroundImageUrl))
+                            {
+                                <img src="@template.BackgroundImageUrl" alt="Template Preview" />
+                            }
+                            else
+                            {
+                                <span class="material-symbols-outlined text-light-emphasis" style="font-size: 3rem;">image</span>
+                            }
+                            @if (template.IsLocked)
+                            {
+                                <span class="badge bg-warning text-dark status-badge d-flex align-items-center gap-1" title="Mẫu này đã bị khóa vì đã được sử dụng hoặc đăng ký đang mở.">
+                                    <span class="material-symbols-outlined fs-6" style="font-variation-settings: 'FILL' 1;">lock</span>
+                                    Đã khóa
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success status-badge">Đang hoạt động</span>
+                            }
+                        </div>
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold mb-1">@template.TemplateName</h6>
+                            
+                                <div class="d-flex gap-2">
+                                <a asp-page="./Template" asp-route-competitionId="@Model.CompetitionId" asp-route-templateId="@template.CertificateTemplateId" class="btn btn-sm btn-outline-primary flex-grow-1 fw-semibold">
+                                    @(template.IsLocked ? "Xem trình tạo" : "Chỉnh sửa")
+                                </a>
+                                @if (!template.IsLocked)
+                                {
+                                    <form method="post" asp-page-handler="Delete" class="m-0">
+                                        <input type="hidden" name="templateId" value="@template.CertificateTemplateId" />
+                                        <input type="hidden" name="competitionId" value="@Model.CompetitionId" />
+                                        <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center" 
+                                                onclick="handleFormConfirmation(this.form, 'Xóa mẫu', 'Bạn có chắc chắn muốn xóa mẫu này không? Hành động này không thể hoàn tác.', { confirmButtonText: 'Xóa', confirmButtonClass: 'btn-danger', icon: 'warning' })">
+                                            <span class="material-symbols-outlined fs-5">delete</span>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center opacity-50" disabled title="Không thể xóa mẫu đã khóa.">
+                                        <span class="material-symbols-outlined fs-5">lock</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        async function handleFormConfirmation(form, title, message, options = {}) {
+            const confirmed = await window.showGlobalConfirm(title, message, options);
+            if (confirmed) {
+                document.getElementById('loading-overlay').classList.remove('d-none');
+                form.submit();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const errorMessage = '@TempData["ErrorMessage"]';
+            const successMessage = '@TempData["SuccessMessage"]';
+            if (errorMessage) window.showGlobalError(errorMessage);
+            if (successMessage) window.showGlobalSuccess(successMessage);
+        });
+    </script>
+}

@@ -1,0 +1,304 @@
+@page "{competitionId:guid}"
+@model licos_fe.Pages.Competitions.SubmissionModel
+@{
+    ViewData["Title"] = "Nộp Bài";
+}
+
+@section DashboardHeader {
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Nộp Dự Án</h2>
+            <p class="text-muted mb-0">@Model.CompetitionTitle</p>
+        </div>
+
+        <div class="text-end bg-danger bg-opacity-10 text-danger px-3 py-2 rounded-3 border border-danger border-opacity-25">
+            <div class="small fw-bold text-uppercase mb-1">Hạn Nộp Còn</div>
+            <div id="countdown" class="fw-bold fs-5 font-monospace">--:--:--</div>
+            <div class="small mt-1">
+                @if (Model.SubmissionDeadlineUtc.HasValue)
+                {
+                    <span>Đến @TimeZoneDateTimeHelper.FormatForCurrentUser(Model.SubmissionDeadlineUtc.Value, ViewContext.HttpContext, "dd/MM/yyyy HH:mm")</span>
+                }
+                else
+                {
+                    <span>Chưa có hạn nộp</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="alert alert-success rounded-3">@Model.Message</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+    <div class="alert alert-danger rounded-3">@Model.Error</div>
+}
+
+@if (Model.IsParticipantBlocked)
+{
+    <div class="alert border-0 rounded-3 d-flex align-items-start @(Model.IsParticipantDisqualified ? "alert-danger" : "alert-warning")">
+        <i class="bi @(Model.IsParticipantDisqualified ? "bi-exclamation-octagon" : "bi-box-arrow-right") fs-4 me-3"></i>
+        <div>
+            @if (Model.IsParticipantWithdrawn)
+            {
+                <strong>Đã rút khỏi cuộc thi.</strong><br />
+                @if (Model.IsTeamCompetition)
+                {
+                    <span>Bạn đã rút khỏi cuộc thi này. Không thể nộp bài cho đội.</span>
+                }
+                else
+                {
+                    <span>Bạn đã rút khỏi cuộc thi này. Không thể nộp bài.</span>
+                }
+            }
+            else
+            {
+                <strong>Bị tước quyền tham gia.</strong><br />
+                @if (Model.IsTeamCompetition)
+                {
+                    <span>Bạn đã bị tước quyền tham gia cuộc thi này. Không thể nộp bài cho đội.</span>
+                }
+                else
+                {
+                    <span>Bạn đã bị tước quyền tham gia cuộc thi này. Không thể nộp bài.</span>
+                }
+            }
+        </div>
+    </div>
+}
+else if (Model.IsTeamCompetition && !Model.IsTeamLeader)
+{
+    <div class="alert alert-warning border-0 rounded-3 d-flex align-items-start">
+        <i class="bi bi-shield-lock fs-4 me-3"></i>
+        <div>
+            <strong>Chế độ chỉ xem.</strong><br />
+            Chỉ có trưởng nhóm mới có thể nộp hoặc chỉnh sửa dự án. Bạn đang xem trạng thái nộp bài hiện tại.
+        </div>
+    </div>
+}
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-4">
+
+        @if (Model.ExistingSubmission != null)
+        {
+            <div class="alert alert-warning border-0 rounded-3 d-flex align-items-start mb-4">
+                <i class="bi bi-clock-history fs-4 me-3"></i>
+                <div>
+                    <strong>Bạn đã nộp bài trước đó.</strong><br />
+                    Phiên bản hiện tại:
+                    <strong>v@(Model.ExistingSubmission.LastVersionNumber)</strong><br />
+                    Cập nhật lần cuối lúc:
+                    <strong>
+                        @TimeZoneDateTimeHelper.FormatForCurrentUser(Model.ExistingSubmission.LatestSubmittedAt, ViewContext.HttpContext, "dd/MM/yyyy HH:mm", "Không có")
+                    </strong>
+                </div>
+            </div>
+        }
+
+        <div class="alert alert-info d-flex align-items-center mb-4 border-0 rounded-3">
+            <i class="bi bi-info-circle-fill fs-4 me-3 text-info"></i>
+            <div>
+                <strong>Lưu ý:</strong> Bạn có thể nộp bài nhiều lần trước hạn chót. Hệ thống sẽ chỉ lấy phiên bản nộp cuối cùng của bạn.
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.SubmissionDriveUrl))
+        {
+            <div class="alert alert-primary border-0 rounded-3 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <div>
+                    <strong>Thư mục nộp bài Google Drive</strong><br />
+                    Tải file lên thư mục Drive được cấu hình cho cuộc thi này.
+                </div>
+
+                @if (Model.CanSubmit)
+                {
+                    <a href="@Model.SubmissionDriveUrl"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="btn btn-outline-primary rounded-pill px-4 text-nowrap">
+                        <i class="bi bi-google me-2"></i>
+                        Mở thư mục Drive
+                    </a>
+                }
+                else if (Model.IsParticipantBlocked)
+                {
+                    <button type="button"
+                            class="btn btn-outline-secondary rounded-pill px-4 text-nowrap"
+                            disabled>
+                        <i class="bi bi-lock me-2"></i>
+                        @(Model.IsParticipantWithdrawn ? "Đã rút khỏi cuộc thi" : "Bị tước quyền tham gia")
+                    </button>
+                }
+                else
+                {
+                    <button type="button"
+                            class="btn btn-outline-secondary rounded-pill px-4 text-nowrap"
+                            disabled>
+                        <i class="bi bi-lock me-2"></i>
+                        Chỉ trưởng nhóm
+                    </button>
+                }
+            </div>
+        }
+
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <form method="post">
+            <input type="hidden" asp-for="Input.CompetitionId" />
+
+            <div class="mb-4">
+                <label asp-for="Input.Title" class="form-label fw-bold">Tên Dự Án <span class="text-danger">*</span></label>
+                <input asp-for="Input.Title" class="form-control form-control-lg bg-light" placeholder="VD: Ứng dụng AI Y Tế NextGen" />
+                <span asp-validation-for="Input.Title" class="text-danger"></span>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="Input.Summary" class="form-label fw-bold">Mô Tả Ngắn</label>
+                <textarea asp-for="Input.Summary" class="form-control bg-light" rows="3" placeholder="Mô tả ngắn gọn về dự án của bạn làm gì..."></textarea>
+                <span asp-validation-for="Input.Summary" class="text-danger"></span>
+            </div>
+
+            <hr class="my-4 text-muted opacity-25" />
+
+            <h5 class="fw-bold mb-3">Liên Kết Dự Án</h5>
+
+            <div class="mb-4">
+                <label asp-for="Input.DemoUrl" class="form-label fw-semibold">Link Demo</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white text-muted">
+                        <i class="bi bi-globe"></i>
+                    </span>
+                    <input asp-for="Input.DemoUrl" class="form-control" placeholder="https://link-demo-cua-ban.com" />
+                </div>
+                <span asp-validation-for="Input.DemoUrl" class="text-danger"></span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.SubmissionDriveUrl))
+            {
+                <div class="mb-4">
+                    <label asp-for="Input.SourceCodeUrl" class="form-label fw-semibold text-primary">Link File Source Bạn Đã Tải Lên Google Drive <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-primary">
+                            <i class="bi bi-google"></i>
+                        </span>
+                        <input asp-for="Input.SourceCodeUrl" class="form-control border-primary" placeholder="https://drive.google.com/file/d/..." />
+                    </div>
+                    <div class="form-text">Dán đường liên kết đến file bạn vừa tải lên thư mục Drive ở trên. <strong>Lưu ý: Mở quyền chia sẻ (Anyone with the link).</strong></div>
+                    <span asp-validation-for="Input.SourceCodeUrl" class="text-danger"></span>
+                </div>
+            }
+            else
+            {
+                <div class="mb-4">
+                    <label asp-for="Input.SourceCodeUrl" class="form-label fw-semibold">Link Source Code</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white text-muted">
+                            <i class="bi bi-link-45deg"></i>
+                        </span>
+                        <input asp-for="Input.SourceCodeUrl" class="form-control" placeholder="https://github.com/hi-there" />
+                    </div>
+                    <span asp-validation-for="Input.SourceCodeUrl" class="text-danger"></span>
+                </div>
+            }
+
+            <div class="mb-4">
+                <label asp-for="Input.ReleaseNotes" class="form-label fw-bold">Ghi Chú Phiên Bản (Release Notes)</label>
+                <textarea asp-for="Input.ReleaseNotes" class="form-control bg-light" rows="3" placeholder="Mô tả những gì đã thay đổi ở phiên bản nộp này..."></textarea>
+                <span asp-validation-for="Input.ReleaseNotes" class="text-danger"></span>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-5 pt-3 border-top">
+                <a asp-page="/Competitions/Details"
+                   asp-route-id="@Model.CompetitionId"
+                   class="btn btn-outline-secondary rounded-pill px-4 text-decoration-none">
+                    Hủy
+                </a>
+
+                @if (Model.CanSubmit)
+                {
+                    <button type="submit" class="btn btn-primary btn-lg rounded-pill px-5 fw-bold shadow-sm">
+                        <i class="bi bi-check2-circle me-2"></i>
+                        @(Model.ExistingSubmission == null ? "Nộp Dự Án" : "Nộp Phiên Bản Mới")
+                    </button>
+                }
+                else if (Model.IsParticipantBlocked)
+                {
+                    <button type="button" class="btn btn-danger btn-lg rounded-pill px-5 fw-bold shadow-sm" disabled>
+                        <i class="bi bi-lock me-2"></i>
+                        @(Model.IsParticipantWithdrawn ? "Đã rút khỏi cuộc thi" : "Bị tước quyền tham gia")
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-secondary btn-lg rounded-pill px-5 fw-bold shadow-sm" disabled>
+                        <i class="bi bi-lock me-2"></i>
+                        Chỉ Trưởng Nhóm
+                    </button>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const deadlineUtc = '@(Model.SubmissionDeadlineUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ") ?? "")';
+            const countdownEl = document.getElementById('countdown');
+
+            if (!deadlineUtc || !countdownEl) {
+                countdownEl.textContent = '--:--:--';
+                return;
+            }
+
+            const deadline = new Date(deadlineUtc);
+
+            function updateCountdown() {
+                const now = new Date();
+                const diff = deadline - now;
+
+                if (diff <= 0) {
+                    countdownEl.textContent = 'Đã Đóng';
+                    return;
+                }
+
+                const totalSeconds = Math.floor(diff / 1000);
+                const days = Math.floor(totalSeconds / 86400);
+                const hours = Math.floor((totalSeconds % 86400) / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+
+                countdownEl.textContent =
+                    (days > 0 ? days + 'd ' : '') +
+                    String(hours).padStart(2, '0') + ':' +
+                    String(minutes).padStart(2, '0') + ':' +
+                    String(seconds).padStart(2, '0');
+            }
+
+            updateCountdown();
+            setInterval(updateCountdown, 1000);
+        })();
+
+        @if (!Model.CanSubmit)
+        {
+            <text>
+            // Disable form fields for non-submittable users
+            (function () {
+                var form = document.querySelector('form[method="post"]');
+                if (form) {
+                    var inputs = form.querySelectorAll('input:not([type="hidden"]), textarea');
+                    inputs.forEach(function (el) {
+                        el.disabled = true;
+                    });
+                }
+            })();
+            </text>
+        }
+    </script>
+}

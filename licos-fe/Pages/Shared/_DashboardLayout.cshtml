@@ -1,0 +1,929 @@
+@using licos_fe.Auth
+@using System.IdentityModel.Tokens.Jwt
+@using System.Text.Json
+@inject IConfiguration Configuration
+@{
+    var backendBaseUrl = (
+        Configuration["Api:BaseUrl"]
+        ?? Configuration["BackendApiUrl"]
+        ?? "").TrimEnd('/');
+
+    var hasToken = Context.Request.Cookies.TryGetValue(AccessTokenCookieHelper.AccessTokenCookieName, out var token);
+    var accessToken = hasToken && !string.IsNullOrWhiteSpace(token) ? token : string.Empty;
+    var currentTimeZoneId = UserTimeZoneHelper.ResolveUserTimeZone(Context);
+    var suggestedTimeZones = new List<string>
+    {
+        "UTC",
+        "Asia/Ho_Chi_Minh",
+        "Asia/Singapore",
+        "Asia/Tokyo",
+        "Europe/London",
+        "Europe/Paris",
+        "America/New_York",
+        "America/Chicago",
+        "America/Denver",
+        "America/Los_Angeles"
+    };
+    if (!suggestedTimeZones.Contains(currentTimeZoneId, StringComparer.OrdinalIgnoreCase))
+    {
+        suggestedTimeZones.Insert(0, currentTimeZoneId);
+    }
+
+    var isLoggedIn = false;
+    var avatarUrl = "https://ui-avatars.com/api/?name=User&background=0052CC&color=fff";
+    var allRoles = new List<string>();
+    // var hasContext = ViewData["CompetitionId"] != null;
+    // var competitionId = ViewData["CompetitionId"]?.ToString();
+    // Priority for competitionId: 
+    // 1. ViewData["CompetitionId"] (Explicitly set by the page)
+    // 2. RouteData["competitionId"] (Standard naming)
+    // 3. RouteData["id"] (Common in V2 or generic pages)
+    // 4. Request.Query["competitionId"] (Fallback for query strings)
+    // 5. Request.Query["id"] (Another fallback)
+    
+    var competitionId = ViewData["CompetitionId"]?.ToString() 
+                        ?? ViewContext.RouteData.Values["competitionId"]?.ToString()
+                        ?? ViewContext.RouteData.Values["id"]?.ToString()
+                        ?? Context.Request.Query["competitionId"].ToString()
+                        ?? Context.Request.Query["id"].ToString();
+    
+    var hasContext = !string.IsNullOrEmpty(competitionId) && Guid.TryParse(competitionId, out _);
+
+    if (hasToken && !string.IsNullOrWhiteSpace(token))
+    {
+        try
+        {
+            var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+            isLoggedIn = jwt.ValidTo > DateTime.UtcNow;
+            if (isLoggedIn)
+            {
+                allRoles = jwt.Claims
+                    .Where(c => c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role)
+                    .Select(c => c.Value)
+                    .Distinct()
+                    .ToList();
+
+                var avatarClaim = jwt.Claims.FirstOrDefault(c => c.Type == "avatar_url")?.Value;
+                if (!string.IsNullOrEmpty(avatarClaim))
+                    avatarUrl = avatarClaim;
+                else
+                {
+                    var nameClaim = jwt.Claims.FirstOrDefault(c => c.Type == "name" || c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name")?.Value ?? "User";
+                    avatarUrl = $"https://ui-avatars.com/api/?name={Uri.EscapeDataString(nameClaim)}&background=0052CC&color=fff";
+                }
+            }
+        }
+        catch { }
+    }
+
+    // Resolve which role is currently active:
+    // Priority: ViewData override > cookie preference > highest-priority JWT role
+    var roleOrder = new[] { "MEMBER", "ORGANIZER", "MENTOR", "ADMIN" };
+    var cookieRole   = Context.Request.Cookies["licos_active_role"] ?? "";
+    var viewDataRole = ViewData["RoleBadge"]?.ToString() ?? "";
+    string selectedRole;
+    if (!string.IsNullOrEmpty(viewDataRole) && viewDataRole != "Guest" && allRoles.Contains(viewDataRole))
+        selectedRole = viewDataRole;
+    else if (!string.IsNullOrEmpty(cookieRole) && allRoles.Contains(cookieRole))
+        selectedRole = cookieRole;
+    else
+        selectedRole = roleOrder.FirstOrDefault(r => allRoles.Contains(r)) ?? allRoles.FirstOrDefault() ?? "Guest";
+
+    var roleBadge = selectedRole; // kept for backward compat
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LICOS Lab</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/notification.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
+    <style>
+        :root {
+            --clinical-blue: #003d9b;
+            --clinical-blue-container: #0052cc;
+            --clinical-bg: #f7f9fb;
+            --clinical-surface: #ffffff;
+            --clinical-border: #e2e8f0;
+            --clinical-text: #191c1e;
+            --clinical-text-muted: #434654;
+            --sidebar-width: 260px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--clinical-bg);
+            color: var(--clinical-text);
+            margin: 0;
+            @(isLoggedIn ? "overflow: hidden;" : "")
+        }
+
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--clinical-bg);
+            border-right: 1px solid var(--clinical-border);
+            height: 100vh;
+            position: fixed;
+            left: calc(-1 * var(--sidebar-width));
+            top: 0;
+            padding-top: 64px;
+            z-index: 1020;
+        }
+
+        .nav-link-clinical {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            color: var(--clinical-text-muted);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            text-decoration: none;
+            transition: all 0.2s;
+            border-radius: 6px;
+            margin: 2px 12px;
+        }
+
+            .nav-link-clinical:hover {
+                background-color: #f1f5f9;
+                color: var(--clinical-text);
+            }
+
+            .nav-link-clinical.active {
+                background-color: var(--clinical-surface);
+                color: var(--clinical-blue);
+                box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+                border: 1px solid var(--clinical-border);
+            }
+
+        /* Header Styling */
+        .top-navbar {
+            height: 64px;
+            background-color: var(--clinical-surface);
+            border-bottom: 1px solid var(--clinical-border);
+            padding: 0 24px;
+            z-index: 1030;
+        }
+
+        .search-container {
+            background-color: #f1f5f9;
+            border-radius: 8px;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+            .search-container:focus-within {
+                border-color: var(--clinical-blue-container);
+                background-color: var(--clinical-surface);
+            }
+
+        .search-container input {
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 0.8125rem;
+            width: 200px;
+        }
+
+        .dashboard-timezone-wrap {
+            height: 38px;
+            border: 1px solid var(--clinical-border);
+            border-radius: 999px;
+            padding: 4px 10px;
+            background-color: #fff;
+        }
+
+        .dashboard-timezone-label {
+            margin: 0;
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #6c757d;
+        }
+
+        .dashboard-timezone-select {
+            min-width: 170px;
+            border: none;
+            box-shadow: none !important;
+            background-color: transparent;
+            padding-top: 0;
+            padding-bottom: 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--clinical-text);
+        }
+
+        /* Main Content */
+        .main-wrapper {
+            margin-left: 0;
+            padding-top: 64px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--clinical-surface);
+        }
+
+        .content-scroll {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: var(--clinical-bg);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+
+
+        /* Transitions */
+        .sidebar, .main-wrapper {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Expanded State */
+        body.sidebar-expanded .sidebar {
+            left: 0;
+        }
+
+        body.sidebar-expanded .main-wrapper {
+            margin-left: var(--sidebar-width);
+        }
+
+        /* Responsive adjustments for mobile */
+        @@media (max-width: 768px) {
+            .sidebar {
+                left: calc(-1 * var(--sidebar-width));
+            }
+
+            .main-wrapper {
+                margin-left: 0;
+            }
+
+            body.sidebar-expanded .sidebar {
+                left: 0;
+                box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            }
+
+            body.sidebar-expanded .main-wrapper {
+                margin-left: 0;
+            }
+        }
+
+        /* Hamburger Toggle Button */
+        .sidebar-toggle {
+            background: transparent;
+            border: none;
+            color: var(--clinical-text-muted);
+            padding: 4px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+            .sidebar-toggle:hover {
+                background-color: #f1f5f9;
+                color: var(--clinical-blue);
+            }
+
+        /* Flicker prevention rules */
+        .sidebar-expanded-init .sidebar {
+            left: 0 !important;
+        }
+
+        .sidebar-expanded-init .main-wrapper {
+            margin-left: var(--sidebar-width) !important;
+        }
+
+        @@media (max-width: 768px) {
+            .sidebar-expanded-init .main-wrapper {
+                margin-left: 0 !important;
+            }
+        }
+    </style>
+    @if (isLoggedIn)
+    {
+        <script>
+                // Apply sidebar state immediately to prevent flicker (default: closed)
+            (function() {
+                const state = localStorage.getItem('sidebarState');
+                if (state === 'expanded') {
+                    document.documentElement.classList.add('sidebar-expanded-init');
+                }
+            })();
+        </script>
+    }
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="@(isLoggedIn ? "" : "public-view")">
+    @if (isLoggedIn)
+    {
+        if (IsSectionDefined("DashboardHeader")) { IgnoreSection("DashboardHeader"); }
+        <!-- Top Navbar -->
+        <header class="top-navbar fixed-top d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-3">
+                <button id="sidebarToggle" class="sidebar-toggle ms-1">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
+                @{
+                    var dashboardLink = selectedRole switch
+                    {
+                        "ADMIN"     => "/Admin/Dashboard",
+                        "ORGANIZER" => "/V2/ú/Dashboard",
+                        "MENTOR"    => "/V2/Mentor/Dashboard",
+                        "MEMBER"    => "/V2/Competitions/List",
+                        _           => "/Homes"
+                    };
+                }
+                <a href="@dashboardLink" class="text-decoration-none d-flex align-items-center gap-2">
+                    <span class="fs-5 fw-bold tracking-tighter text-dark">LICOS<span class="text-primary">_Lab</span></span>
+                </a>
+                
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                @if (allRoles.Count > 1)
+                {
+                    <!-- Profile-style Context Picker -->
+                    <div class="dropdown">
+                        <button class="d-flex align-items-center gap-2 px-3 py-1-5 border rounded-pill bg-white hover-bg-light transition-all shadow-sm"
+                                id="headerRoleSwitcher" data-bs-toggle="dropdown" aria-expanded="false"
+                                style="cursor:pointer; border-color: var(--clinical-border); height: 38px;">
+                            <span class="material-symbols-outlined text-primary" style="font-size: 18px; font-variation-settings: 'FILL' 1;">
+                                @(selectedRole == "ADMIN" ? "shield_person" : (selectedRole == "ORGANIZER" ? "assignment_ind" : (selectedRole == "MENTOR" ? "verified_user" : "person")))
+                            </span>
+                            <div class="d-flex flex-column align-items-start leading-none d-none d-sm-flex" style="line-height:1;">
+                                <span class="text-muted mb-1" style="font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Vai trò</span>
+                                <span class="fw-bold text-dark" style="font-size: 11px;">@selectedRole</span>
+                            </div>
+                            <span class="material-symbols-outlined text-muted ms-1" style="font-size: 16px;">unfold_more</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 py-2 mt-2" style="min-width: 180px; border-radius: 12px;">
+                            <li class="px-3 py-2 mb-1 border-bottom">
+                                <span class="text-muted fw-bold" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;">Chuyển đổi không gian làm việc</span>
+                            </li>
+                            @foreach (var r in allRoles)
+                            {
+                                <li>
+                                    <button class="dropdown-item d-flex align-items-center justify-content-between py-2 px-3 @(r == selectedRole ? "active bg-primary text-white fw-bold" : "")"
+                                            onclick="switchRole('@r')" style="border-radius: 8px; margin: 2px 8px; width: calc(100% - 16px);">
+                                        <div class="d-flex align-items-center gap-3">
+                                            @if (r == "ADMIN") { <span class="material-symbols-outlined fs-5">shield_person</span> }
+                                            else if (r == "ORGANIZER") { <span class="material-symbols-outlined fs-5">assignment_ind</span> }
+                                            else if (r == "MENTOR") { <span class="material-symbols-outlined fs-5">verified_user</span> }
+                                            else { <span class="material-symbols-outlined fs-5">person</span> }
+                                            <span>@r</span>
+                                        </div>
+                                        @if (r == selectedRole)
+                                        {
+                                            <span class="material-symbols-outlined fs-6 text-white">check</span>
+                                        }
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <div class="dashboard-timezone-wrap d-none d-lg-flex align-items-center gap-2">
+                    <label for="dashboard-timezone-select" class="dashboard-timezone-label">Múi giờ</label>
+                    <select id="dashboard-timezone-select" class="form-select form-select-sm dashboard-timezone-select">
+                        @foreach (var timeZoneId in suggestedTimeZones.Distinct(StringComparer.OrdinalIgnoreCase))
+                        {
+                            <option value="@timeZoneId"
+                                    selected="@string.Equals(timeZoneId, currentTimeZoneId, StringComparison.OrdinalIgnoreCase)">
+                                @timeZoneId
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <!--Chat-->
+                
+                <!-- Notification -->
+                @await Html.PartialAsync("_notificationBell")
+                
+                @if (isLoggedIn)
+                {
+                    <a asp-page="/Profile/Profile" class="text-decoration-none text-dark d-flex align-items-center gap-2 cursor-pointer border rounded-pill px-2 py-1 hover-bg-light" style="height: 38px;">
+                        <div class="rounded-circle overflow-hidden bg-light" style="width: 28px; height: 28px;">
+                            <img src="@avatarUrl" class="w-100 h-100 object-fit-cover" alt="Ảnh đại diện" />
+                        </div>
+                        <span class="small fw-semibold d-none d-sm-inline pe-1" style="font-size: 12px;">@roleBadge</span>
+                    </a>
+                }
+            </div>
+        </header>
+
+        <div class="d-flex h-100">
+            <!-- Sidebar -->
+            <aside class="sidebar d-none d-md-flex flex-column">
+                <!-- Sidebar Header -->
+                <div class="px-4 py-3 mb-2">
+                    <p class="mb-0 fw-bold small text-primary" style="letter-spacing:-0.01em;">Lab Core</p>
+                    <p class="mb-0 text-muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:600;">@selectedRole</p>
+                </div>
+
+                <nav class="flex-grow-1 custom-scrollbar" style="overflow-y: auto;">
+                    @if (IsSectionDefined("SidebarNav"))
+                    {
+                        @RenderSection("SidebarNav", required: false)
+                    }
+                    else
+                    {
+                        @* ── ADMIN ── *@
+                        if (selectedRole == "ADMIN")
+                        {
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Quản trị hệ thống</p>
+                            </div>
+                            <a asp-page="/Admin/Dashboard" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "AdminDashboard" ? "active" : "")">
+                                <span class="material-symbols-outlined">shield_person</span>
+                                <span>Bảng điều khiển Admin</span>
+                            </a>
+                            <a asp-page="/Admin/CompetitionStatusDemo" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "CompetitionStatusDemo" ? "active" : "")">
+                                <span class="material-symbols-outlined">swap_horiz</span>
+                                <span>Demo chuyển trạng thái cuộc thi</span>
+                            </a>
+                            
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Quản lý đối tượng</p>
+                            </div>
+                            <a href="/Admin/UserManagement" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "UserManagement" ? "active" : "")">
+                                <span class="material-symbols-outlined">group</span>
+                                <span>Quản Lý Người DÙng</span>
+                            </a>
+                            <a asp-page="/Admin/InsertUsers" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "InsertUsers" ? "active" : "")">
+                                <span class="material-symbols-outlined">person_add</span>
+                                <span>Quản Lý Xác Thực Nhập Liệu Người Dùng</span>
+                            </a>
+                        }
+
+                        @* ── ORGANIZER ── *@
+                        else if (selectedRole == "ORGANIZER")
+                        {
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Quy trình</p>
+                            </div>
+                            <a asp-page="/V2/Organizer/Dashboard" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "OrganizerDashboard" ? "active" : "")">
+                                <span class="material-symbols-outlined">assignment_ind</span>
+                                <span>Bảng điều khiển</span>
+                            </a>
+                            <a asp-page="/V2/Competitions/Create" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "CompetitionsCreate" ? "active" : "")">
+                                <span class="material-symbols-outlined">add_circle</span>
+                                <span>Tạo cuộc thi</span>
+                            </a>
+                            <a asp-page="/Organizer/Awards/AwardsManagement" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("AwardsManagement") == true ? "active" : "")">
+                                <span class="material-symbols-outlined">emoji_events</span>
+                                <span>Quản Lý Trao Giải</span>
+                            </a>
+                                <a asp-page="/Chat/Index" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Messages") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">chat</span>
+                                    <span>Tin nhắn</span>
+                                </a>
+                                <a asp-page="/Competitions/ManageAppeals" asp-route-competitionId="@competitionId" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("ManageAppeals") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">gavel</span>
+                                    <span>Quản Lý Khiếu Nại</span>
+                                </a>
+                            <a asp-page="/Organizer/Certificates/Index" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Certificates") == true ? "active" : "")">
+                                <span class="material-symbols-outlined">workspace_premium</span>
+                                <span>Chứng chỉ</span>
+                            </a>
+                            <a asp-page="/Public/News/SystemPosts" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("SystemPosts") == true ? "active" : "")">
+                                <span class="material-symbols-outlined">article</span>
+                                <span>Quản Lý Bài Đăng</span>
+                            </a>
+
+                            @if (hasContext)
+                            {
+                                <div class="px-4 pt-3 pb-1">
+                                    <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;"> Chấm điểm & Kết quả</p>
+                                </div>
+                                <a asp-page="/Organizer/Submission/List" asp-route-competitionId="@competitionId" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Submission/List") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">grading</span>
+                                    <span>Chấm bài dự thi</span>
+                                </a>                            
+                                <a asp-page="/Organizer/Finalization/ScoreFinalization" asp-route-competitionId="@competitionId" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Finalization") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">flag</span>
+                                    <span>Hoàn tất điểm & xếp hạng</span>
+                                </a>
+                                <a asp-page="/Organizer/Leaderboard/Index" asp-route-competitionId="@competitionId" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Leaderboard") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">leaderboard</span>
+                                    <span>Bảng xếp hạng</span>
+                                </a>
+                                <a asp-page="/Organizer/Finalization/CompetitionFinalization" asp-route-competitionId="@competitionId" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("FinalizationCompetition") == true ? "active" : "")">
+                                    <span class="material-symbols-outlined">task_alt</span>
+                                    <span>Hoàn tất cuộc thi</span>
+                                </a>
+                             
+                            
+                            }
+                        }
+
+                        @* ── MENTOR ── *@
+                        else if (selectedRole == "MENTOR")
+                        {
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Tổng quan</p>
+                            </div>
+                            <a asp-page="/V2/Mentor/Dashboard" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "MentorDashboard" ? "active" : "")">
+                                <span class="material-symbols-outlined">verified_user</span>
+                                <span>Bảng điều khiển</span>
+                            </a>
+
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Xác thực</p>
+                            </div>
+                            <a href="/V2/Mentor/Dashboard#pending-review" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "MentorDashboard" ? "active" : "")">
+                                <span class="material-symbols-outlined">pending_actions</span>
+                                <span>Danh sách chờ duyệt</span>
+                            </a>
+                            <a href="/V2/Mentor/Dashboard#pending-review" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "MentorVerification" ? "active" : "")">
+                                <span class="material-symbols-outlined">fact_check</span>
+                                <span>Phê duyệt thiết lập</span>
+                            </a>
+                        }
+
+                        @* ── MEMBER ── *@
+                        else if (selectedRole == "MEMBER")
+                        {
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Cuộc thi</p>
+                            </div>
+                            <a asp-page="/V2/Competitions/List" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "Browse" ? "active" : "")">
+                                <span class="material-symbols-outlined">search</span>
+                                <span>Khám phá</span>
+                            </a>
+
+                            <a asp-page="/Member/MyCompetitions" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("MyCompetitions") == true ? "active" : "")">
+                                <span class="material-symbols-outlined">emoji_events</span>
+                                <span>Lịch sử cuộc thi</span>
+                            </a>
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Hoạt động</p>
+                            </div>
+                            <a asp-page="/Member/AllUsers" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "AllUsers" ? "active" : "")">
+                                <span class="material-symbols-outlined">group</span>
+                                <span>Người Dùng Trong Hệ Thống</span>
+                            </a>
+                            <a asp-page="/Chat/Index" asp-route-competitionId="" class="nav-link-clinical @(ViewContext.RouteData.Values["page"]?.ToString().Contains("Messages") == true ? "active" : "")">
+                                <span class="material-symbols-outlined">chat</span>
+                                <span>Tin nhắn</span>
+                            </a>
+                        }
+
+                        @* ── GUEST / PUBLIC ── *@
+                        else
+                        {
+                            <div class="px-4 pt-3 pb-1">
+                                <p class="mb-0 text-muted" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">Khám phá</p>
+                            </div>
+                            <a asp-page="/Index" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "Home" ? "active" : "")">
+                                <span class="material-symbols-outlined">home</span>
+                                <span>Trang chủ</span>
+                            </a>
+                            <a asp-page="/Public/News/Index" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "News" ? "active" : "")">
+                                <span class="material-symbols-outlined">newspaper</span>
+                                <span>Tin Tức</span>
+                            </a>
+                            <a asp-page="/Public/News/Post" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "Post" ? "active" : "")">
+                                <span class="material-symbols-outlined">article</span>
+                                <span>Bài Viết Cộng Đồng</span>
+                            </a>
+                            <a asp-page="/Member/AllUsers" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "AllUsers" ? "active" : "")">
+                                <span class="material-symbols-outlined">group</span>
+                                <span>Người Dùng Trong Hệ Thống</span>
+
+                            </a>
+                            <a asp-page="/V2/Competitions/List" class="nav-link-clinical @(ViewData["ActivePage"]?.ToString() == "Browse" ? "active" : "")">
+                                <span class="material-symbols-outlined">biotech</span>
+                                <span>Các cuộc thi</span>
+                            </a>
+                        }
+                    }
+                </nav>
+
+
+
+                <div class="p-3 border-top">
+                    <a asp-page="/Auth/Logout" class="nav-link-clinical m-0 py-2">
+                        <span class="material-symbols-outlined fs-6">logout</span>
+                        <span>Đăng xuất</span>
+                    </a>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="main-wrapper flex-grow-1">
+                <div class="content-scroll custom-scrollbar">
+
+                    @RenderBody()
+                </div>
+
+                <!-- Footer -->
+                <footer class="mt-auto px-4 py-2 border-top bg-light d-flex align-items-center justify-content-between" style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;">
+                    <div class="d-flex align-items-center gap-4 text-muted fw-semibold">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="rounded-circle bg-primary" style="width: 4px; height: 4px;"></span>
+                            <span>Latency: 12ms</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="rounded-circle bg-primary" style="width: 4px; height: 4px;"></span>
+                            <span>Node: Lab_P01_Central</span>
+                        </div>
+                    </div>
+                    <div class="text-muted fw-semibold">
+                        LICOS_OS_v1.0.2_RELEASE
+                    </div>
+                </footer>
+            </main>
+        </div>
+
+        <!-- Mobile Navigation (Bottom) -->
+        <nav class="d-md-none fixed-bottom bg-white border-top d-flex justify-content-around align-items-center" style="height: 64px;">
+            <button class="btn btn-link p-2 text-primary">
+                <span class="material-symbols-outlined fs-4">dashboard</span>
+            </button>
+            <button class="btn btn-link p-2 text-muted">
+                <span class="material-symbols-outlined fs-4">biotech</span>
+            </button>
+            <button class="btn btn-link p-2 text-muted">
+                <span class="material-symbols-outlined fs-4">group</span>
+            </button>
+            <button class="btn btn-link p-2 text-muted">
+                <span class="material-symbols-outlined fs-4">menu_book</span>
+            </button>
+        </nav>
+    }
+    else
+    {
+        <main class="container-fluid p-0">
+            @if (IsSectionDefined("DashboardHeader"))
+            {
+                @RenderSection("DashboardHeader", required: false)
+            }
+            <div class="container py-4">
+                @RenderBody()
+            </div>
+        </main>
+    }
+
+    <!-- GLOBAL TOASTS & MODALS -->
+    <div class="toast-container position-fixed top-0 end-0 p-3 mt-5" style="z-index: 1055;">
+        <div id="globalErrorToast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="globalErrorToastBody"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+            </div>
+        </div>
+        <div id="globalSuccessToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="globalSuccessToastBody"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL CONFIRM MODAL -->
+    <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-0 bg-light py-3 px-4">
+                    <h5 class="modal-title fw-bold" id="globalConfirmModalLabel">Xác nhận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-4 text-center">
+                    <div id="globalConfirmIconContainer" class="mb-3 d-none">
+                        <span id="globalConfirmIcon" class="material-symbols-outlined text-warning" style="font-size: 4rem;">report_problem</span>
+                    </div>
+                    <p id="globalConfirmMessage" class="fs-5 mb-0 text-dark"></p>
+                </div>
+                <div class="modal-footer border-0 pb-4 px-4 justify-content-center gap-3">
+                    <button type="button" id="globalConfirmCancelBtn" class="btn btn-light px-4 fw-bold text-muted border" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" id="globalConfirmSubmitBtn" class="btn px-4 fw-bold shadow-sm">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/global-error-handler.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @if (TempData["GlobalError"] != null)
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                var errorMessage = "@Html.Raw(TempData["GlobalError"]?.ToString()?.Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "<br/>"))";
+                setTimeout(function() {
+                    if(window.showGlobalError) window.showGlobalError(errorMessage);
+                }, 100);
+            });
+        </script>
+    }
+    @if (TempData["GlobalSuccess"] != null)
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                var successMessage = "@Html.Raw(TempData["GlobalSuccess"]?.ToString()?.Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "<br/>"))";
+                setTimeout(function() {
+                    if(window.showGlobalSuccess) window.showGlobalSuccess(successMessage);
+                }, 100);
+            });
+        </script>
+    }
+    <script>
+        window.LicosConfig = Object.assign({}, window.LicosConfig, {
+            backendBaseUrl: @Html.Raw(JsonSerializer.Serialize(backendBaseUrl)),
+            accessToken: @Html.Raw(JsonSerializer.Serialize(accessToken)),
+            timeZoneId: @Html.Raw(JsonSerializer.Serialize(currentTimeZoneId))
+        });
+    </script>
+    <script>
+        (() => {
+            const select = document.getElementById("dashboard-timezone-select");
+            const config = window.LicosConfig || {};
+            const accessToken = config.accessToken || "";
+            const baseUrl = (config.backendBaseUrl || "").replace(/\/$/, "");
+            const cookieName = "user_timezone";
+
+            if (!select) {
+                return;
+            }
+
+            const readCookie = (name) => {
+                const prefix = `${name}=`;
+                const entry = document.cookie.split(";").map((x) => x.trim()).find((x) => x.startsWith(prefix));
+                return entry ? decodeURIComponent(entry.substring(prefix.length)) : "";
+            };
+
+            const writeCookie = (name, value) => {
+                const expires = new Date();
+                expires.setUTCFullYear(expires.getUTCFullYear() + 1);
+                document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires.toUTCString()}; path=/; SameSite=Lax; Secure`;
+            };
+
+            const addOptionIfMissing = (timeZoneId) => {
+                if (!timeZoneId) {
+                    return;
+                }
+
+                const existed = Array.from(select.options).some((x) => x.value === timeZoneId);
+                if (!existed) {
+                    const option = document.createElement("option");
+                    option.value = timeZoneId;
+                    option.textContent = timeZoneId;
+                    select.appendChild(option);
+                }
+            };
+
+            const persistTimeZone = async (timeZoneId, reloadAfterSave) => {
+                if (!timeZoneId || !baseUrl || !accessToken) {
+                    writeCookie(cookieName, timeZoneId || "UTC");
+                    return;
+                }
+
+                const response = await fetch(`${baseUrl}/api/auth/me/timezone`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify({ timeZoneId })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Không thể cập nhật múi giờ (${response.status})`);
+                }
+
+                writeCookie(cookieName, timeZoneId);
+                if (reloadAfterSave) {
+                    window.location.reload();
+                }
+            };
+
+            const currentCookieTimeZone = readCookie(cookieName);
+            const fallbackTimeZone = currentCookieTimeZone || config.timeZoneId || "UTC";
+            addOptionIfMissing(fallbackTimeZone);
+            select.value = fallbackTimeZone;
+
+            if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
+                const timeZones = Intl.supportedValuesOf("timeZone");
+                if (Array.isArray(timeZones)) {
+                    for (const timeZoneId of timeZones) {
+                        addOptionIfMissing(timeZoneId);
+                    }
+                }
+            }
+
+            if (!currentCookieTimeZone) {
+                const browserTimeZone = Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone || "";
+                const initialTimeZone = browserTimeZone || fallbackTimeZone;
+                addOptionIfMissing(initialTimeZone);
+                select.value = initialTimeZone;
+                persistTimeZone(initialTimeZone, false).catch(() => {
+                    writeCookie(cookieName, initialTimeZone || "UTC");
+                });
+            }
+
+            select.addEventListener("change", async (event) => {
+                const nextTimeZoneId = event.target?.value || "UTC";
+                try {
+                    await persistTimeZone(nextTimeZoneId, true);
+                } catch (error) {
+                    console.error(error);
+                    if (window.showGlobalError) {
+                        window.showGlobalError("Không thể cập nhật múi giờ lúc này.");
+                    } else {
+                        alert("Không thể cập nhật múi giờ lúc này.");
+                    }
+
+                    select.value = readCookie(cookieName) || fallbackTimeZone;
+                }
+            });
+        })();
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script src="~/js/notification-center.js" asp-append-version="true"></script>
+    <script src="~/js/chat.js" asp-append-version="true"></script>
+
+    @if (isLoggedIn)
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const sidebarToggle = document.getElementById('sidebarToggle');
+                const body = document.body;
+
+                // Remove init class after body is ready
+                document.documentElement.classList.remove('sidebar-expanded-init');
+
+                // Apply saved state
+                if (localStorage.getItem('sidebarState') === 'expanded') {
+                    body.classList.add('sidebar-expanded');
+                }
+
+                if (sidebarToggle) {
+                    sidebarToggle.addEventListener('click', function() {
+                        body.classList.toggle('sidebar-expanded');
+                        
+                        // Save to localStorage
+                        const isExpanded = body.classList.contains('sidebar-expanded');
+                        localStorage.setItem('sidebarState', isExpanded ? 'expanded' : 'closed');
+                    });
+                }
+            });
+
+            function switchRole(role) {
+                // Save selected role to cookie (expire in 7 days)
+                const d = new Date();
+                d.setTime(d.getTime() + (7*24*60*60*1000));
+                let expires = "expires="+ d.toUTCString();
+                document.cookie = "licos_active_role=" + role + ";" + expires + ";path=/";
+                
+                // Redirect to the dashboard of that role
+                let url = "/Homes";
+                const upperRole = role.trim().toUpperCase();
+                
+                if (upperRole === "ADMIN") url = "/Admin/Dashboard";
+                else if (upperRole === "ORGANIZER") url = "/V2/Organizer/Dashboard";
+                else if (upperRole === "MENTOR") url = "/V2/Mentor/Dashboard";
+                else if (upperRole === "MEMBER") url = "/V2/Competitions/List";
+                
+                console.log("Switching to role:", upperRole, "Redirecting to:", url);
+                window.location.href = url;
+            }
+        </script>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

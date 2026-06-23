@@ -1,0 +1,347 @@
+@page "/V2/Mentor/Verification/{id:guid}"
+@model licos_fe.Pages.V2.Mentor.VerificationModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Xác thực cuộc thi";
+    ViewData["RoleBadge"] = "MENTOR";
+    ViewData["ActivePage"] = "MentorVerification";
+
+    var competition = Model.Competition;
+    var timeZoneLabel = licos_fe.Auth.UserTimeZoneHelper.FormatTimeZoneLabel(Model.UserTimeZoneId);
+    var organizerName = Model.ResolveOrganizerDisplayName();
+    var organizerEmail = Model.ResolveOrganizerEmail();
+    var organizerAvatarUrl = Model.ResolveOrganizerAvatarUrl();
+    var bannerPreviewUrl = Model.BannerPreviewUrl;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-mentor.css" asp-append-version="true" />
+}
+
+@if (competition is null)
+{
+    <div class="alert alert-warning">Không tìm thấy cuộc thi cần xác thực.</div>
+}
+else
+{
+    <div class="v2-mentor-verification-shell">
+        @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+        {
+            <div class="alert alert-success">@Model.FlashSuccess</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+        {
+            <div class="alert alert-warning">@Model.FlashError</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.WarningMessage))
+        {
+            <div class="alert alert-warning">@Model.WarningMessage</div>
+        }
+
+        <div class="v2-mentor-verification-header mb-4">
+            <a asp-page="/V2/Mentor/Dashboard" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Quay lại bảng điều khiển
+            </a>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge @(Model.IsPendingMentorReview ? "text-bg-warning" : "text-bg-secondary") px-3 py-2">
+                    @(Model.IsPendingMentorReview ? "Đang chờ phê duyệt" : $"Đã duyệt ({competition.MentorReviewStatusCode})")
+                </span>
+                <span class="small text-muted">Trạng thái: @Model.EffectiveStatusCode</span>
+            </div>
+        </div>
+
+        <div class="v2-mentor-section">
+            <div class="v2-mentor-section-body">
+                <h2 class="fw-bold mb-3">@competition.Title</h2>
+                <div class="v2-mentor-organizer-meta mb-3">
+                    <div class="v2-mentor-organizer">
+                        <img src="@organizerAvatarUrl" alt="@organizerName" class="rounded-circle" width="36" height="36" />
+                        <div>
+                            <div class="fw-semibold">@organizerName</div>
+                            @if (!string.IsNullOrWhiteSpace(organizerEmail))
+                            {
+                                <div class="small text-muted">@organizerEmail</div>
+                            }
+                        </div>
+                    </div>
+                    <div class="small text-muted">
+                        <i class="bi bi-clock-history me-1"></i>Yêu cầu lúc: @TimeZoneDateTimeHelper.Format(competition.MentorReviewRequestedAt, Model.UserTimeZoneId)
+                    </div>
+                </div>
+
+                <h6 class="v2-mentor-subheading">Thông tin chung</h6>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Mã cuộc thi</div>
+                            <div class="v2-mentor-kv-value">@competition.CompetitionCode</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Nguồn tài trợ</div>
+                            <div class="v2-mentor-kv-value">@competition.FundingSourceCode</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Tổng ngân sách</div>
+                            <div class="v2-mentor-kv-value">@competition.TotalBudgetVnd.ToString("N0") VND</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Hình thức tham gia</div>
+                            <div class="v2-mentor-kv-value">@competition.ParticipationModeCode</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Hình thức đánh giá</div>
+                            <div class="v2-mentor-kv-value">@competition.EvaluationModeCode</div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Tóm tắt</div>
+                            <div class="v2-mentor-kv-value">
+                                @(string.IsNullOrWhiteSpace(competition.Summary) ? "Không có tóm tắt." : competition.Summary)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Điểm nổi bật của thể lệ</div>
+                            <div class="v2-mentor-kv-value v2-mentor-preline">
+                                @(string.IsNullOrWhiteSpace(competition.RulesText) ? "Không có thể lệ chi tiết." : competition.RulesText)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Banner cuộc thi</div>
+                            @if (!string.IsNullOrWhiteSpace(bannerPreviewUrl))
+                            {
+                                <div class="v2-mentor-banner-preview-wrap">
+                                    <img src="@bannerPreviewUrl"
+                                         alt="Banner @competition.Title"
+                                         class="v2-mentor-banner-preview-img" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="v2-mentor-banner-placeholder">
+                                    Chưa có banner để hiển thị.
+                                </div>
+                            }
+                            @if (competition.BannerId.HasValue)
+                            {
+                                <div class="small text-muted mt-2">BannerId: <code>@competition.BannerId</code></div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="v2-mentor-section mt-4" id="timeline">
+            <div class="v2-mentor-section-body">
+                <h6 class="v2-mentor-subheading">Lịch mốc thời gian (@timeZoneLabel)</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Khung đăng ký</div>
+                            <div class="v2-mentor-kv-value">@TimeZoneDateTimeHelper.Format(competition.RegistrationOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(competition.RegistrationCloseAt, Model.UserTimeZoneId)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Khung nộp bài</div>
+                            <div class="v2-mentor-kv-value">@TimeZoneDateTimeHelper.Format(competition.SubmissionOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(competition.SubmissionCloseAt, Model.UserTimeZoneId)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Khung bình chọn</div>
+                            <div class="v2-mentor-kv-value">@TimeZoneDateTimeHelper.Format(competition.VotingOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(competition.VotingCloseAt, Model.UserTimeZoneId)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="v2-mentor-kv-card">
+                            <div class="v2-mentor-kv-label">Kết quả / Khiếu nại</div>
+                            <div class="v2-mentor-kv-value">Công bố kết quả: @TimeZoneDateTimeHelper.Format(competition.ResultsPublishedAt, Model.UserTimeZoneId) | Hạn khiếu nại: @TimeZoneDateTimeHelper.Format(competition.AppealCloseAt, Model.UserTimeZoneId)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="v2-mentor-section mt-4">
+            <div class="v2-mentor-section-body">
+                <h6 class="v2-mentor-subheading">Các mức giải thưởng &amp; quy tắc đánh giá</h6>
+
+                <div class="alert alert-info mb-3">
+                    Hình thức đánh giá: <strong>@competition.EvaluationModeCode</strong>.
+                    Trọng số ban tổ chức: <strong>@competition.OrganizerWeightPct.ToString("0.##")%</strong>,
+                    Trọng số bình chọn công khai: <strong>@competition.LikeWeightPct.ToString("0.##")%</strong>.
+                </div>
+
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Tiêu chí</th>
+                                <th class="text-end">Điểm tối đa</th>
+                                <th class="text-end">Trọng số</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (Model.ScoringCriteria.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Chưa có tiêu chí chấm điểm.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var criterion in Model.ScoringCriteria)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@criterion.CriterionName</div>
+                                        <div class="small text-muted">@criterion.CriterionCode</div>
+                                    </td>
+                                    <td class="text-end">@criterion.MaxScore.ToString("0.##")</td>
+                                    <td class="text-end">@criterion.WeightPct.ToString("0.##")%</td>
+                                    <td>
+                                        <span class="badge @(criterion.IsActive ? "text-bg-success" : "text-bg-secondary")">
+                                            @(criterion.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="v2-mentor-prize-list">
+                    @if (Model.Prizes.Count == 0)
+                    {
+                        <div class="text-muted">Chưa cấu hình giải thưởng.</div>
+                    }
+                    else
+                    {
+                        foreach (var prize in Model.Prizes)
+                        {
+                            var rankLabel = prize.RankFrom.HasValue || prize.RankTo.HasValue
+                                ? $"Hạng {prize.RankFrom?.ToString() ?? "?"} - {prize.RankTo?.ToString() ?? "?"}"
+                                : "Không giới hạn hạng";
+
+                            <div class="v2-mentor-prize-item">
+                                <div class="fw-semibold">@prize.PrizeName</div>
+                                <div class="small text-muted">@rankLabel</div>
+                                <div class="small">@((prize.MonetaryValue ?? 0m).ToString("N0")) VND</div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="v2-mentor-sticky-bar">
+            <div class="v2-mentor-sticky-body">
+                <div>
+                    <h5 class="fw-bold mb-1">Quyết định xác thực</h5>
+                    <p class="text-muted small mb-0">
+                        Duyệt để xuất bản, hoặc từ chối và gửi phản hồi cho ban tổ chức.
+                    </p>
+                </div>
+                <div class="v2-mentor-sticky-actions">
+                    <button type="button"
+                            class="btn btn-outline-danger fw-semibold"
+                            data-bs-toggle="modal"
+                            data-bs-target="#rejectModal"
+                            disabled="@(!Model.IsPendingMentorReview)">
+                        <i class="bi bi-x-lg me-1"></i>Từ chối &amp; trả lại
+                    </button>
+
+                    <form method="post" asp-page-handler="Approve" class="d-flex align-items-center gap-2">
+                        <input type="text"
+                               asp-for="ActionNote"
+                               class="form-control form-control-sm v2-mentor-note-input"
+                               placeholder="Ghi chú phê duyệt (không bắt buộc)"
+                               disabled="@(!Model.IsPendingMentorReview)" />
+                        <button type="submit"
+                                class="btn btn-success fw-semibold"
+                                disabled="@(!Model.IsPendingMentorReview)">
+                            <i class="bi bi-check-lg me-1"></i>Duyệt &amp; xuất bản
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title text-danger" id="rejectModalLabel">
+                            <i class="bi bi-exclamation-octagon me-2"></i>Từ chối cuộc thi
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body pt-2">
+                        <form method="post" asp-page-handler="Reject">
+                            <label asp-for="RejectionReason" class="form-label fw-semibold">
+                                Lý do từ chối <span class="text-danger">*</span>
+                            </label>
+                            <textarea asp-for="RejectionReason"
+                                      class="form-control"
+                                      rows="4"
+                                      placeholder="Nêu rõ lý do để organizer chỉnh sửa."
+                                      disabled="@(!Model.IsPendingMentorReview)"></textarea>
+                            <span asp-validation-for="RejectionReason" class="text-danger small"></span>
+                            <div class="form-text">Phản hồi này sẽ được gửi cho ban tổ chức.</div>
+
+                            <div class="d-grid mt-4">
+                                <button type="submit" class="btn btn-danger fw-semibold" disabled="@(!Model.IsPendingMentorReview)">
+                                    Xác nhận từ chối
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const hasRejectValidation = document.querySelector('[data-valmsg-for=\"RejectionReason\"]')?.textContent?.trim()?.length > 0;
+            if (!hasRejectValidation) {
+                return;
+            }
+
+            const modalEl = document.getElementById('rejectModal');
+            if (!modalEl || !window.bootstrap) {
+                return;
+            }
+
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+        })();
+    </script>
+}

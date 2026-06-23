@@ -1,0 +1,214 @@
+@page
+@model licos_fe.Pages.Member.MyCertificatesModel
+@{
+    string pageTitle = string.IsNullOrEmpty(Model.TargetUserName) 
+        ? (Model.UserId.HasValue ? "Chứng chỉ học viên" : "Chứng chỉ của tôi") 
+        : $"Chứng chỉ của {Model.TargetUserName}";
+    ViewData["Title"] = pageTitle;
+}
+
+<style>
+    .cert-card {
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        background: #fff;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        transition: transform 0.2s, box-shadow 0.2s;
+        display: flex;
+        align-items: center;
+        border-left: 6px solid #007bff;
+    }
+
+    .cert-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+
+    .cert-thumbnail {
+        width: 140px;
+        height: 100px;
+        background: #f8f9fa;
+        border: 1px solid #eee;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        margin-right: 24px;
+        flex-shrink: 0;
+    }
+
+    .cert-thumbnail img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .cert-info {
+        flex-grow: 1;
+    }
+
+    .cert-title {
+        font-weight: 700;
+        font-size: 1.2rem;
+        color: #212529;
+        margin-bottom: 8px;
+    }
+
+    .cert-type {
+        display: inline-block;
+        background: #e9ecef;
+        color: #495057;
+        font-size: 0.85rem;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-weight: 600;
+        margin-bottom: 8px;
+    }
+
+    .cert-date {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+
+    .cert-actions {
+        margin-left: 20px;
+    }
+
+    .btn-view-cert {
+        font-weight: 600;
+        color: #007bff;
+        text-decoration: none;
+        padding: 8px 16px;
+        border: 2px solid #007bff;
+        border-radius: 8px;
+        transition: 0.2s;
+    }
+
+    .btn-view-cert:hover {
+        background: #007bff;
+        color: #fff;
+    }
+</style>
+
+<div class="container py-4">
+    <h2 class="mb-5 fw-bold">@ViewData["Title"]</h2>
+
+    <div id="certList">
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2">Đang tải chứng chỉ...</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const bearerToken = '@Model.AccessToken';
+
+    function getAuthHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${bearerToken}`
+        };
+    }
+
+    function showPageAlert(message, type) {
+        const list = document.getElementById("certList");
+        list.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show shadow-sm" role="alert">
+                ${message}
+                <button class="btn-close" data-bs-dismiss="alert"></button>
+            </div>`;
+    }
+
+    async function extractError(res) {
+        try {
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (json.errors) return Object.values(json.errors).flat().join('<br>');
+                if (json.title) return json.title;
+                return text || 'Đã xảy ra lỗi không xác định.';
+            } catch (e) {
+                return text || 'Đã xảy ra lỗi không xác định.';
+            }
+        } catch {
+            return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+        }
+    }
+
+    async function loadCertificates() {
+        const list = document.getElementById("certList");
+        try {
+            const targetUserId = '@Model.UserId';
+            const backendUrl = '@Model.BackendUrl';
+            let res;
+
+            if (targetUserId) {
+                // If viewing someone else, call the specific API endpoint
+                res = await fetch(`${backendUrl}/api/certificates/user/${targetUserId}`, {
+                    headers: bearerToken ? getAuthHeaders() : { 'Content-Type': 'application/json' }
+                });
+            } else {
+                // If viewing own, call the local handler
+                res = await fetch("?handler=MyCertificates");
+            }
+
+            if (res.status === 403) {
+                list.innerHTML = `
+                    <div class="alert alert-warning text-center py-5 shadow-sm rounded-4 border-0">
+                        <i class="bi bi-lock fs-1 text-muted d-block mb-3"></i>
+                        <h4 class="alert-heading fw-bold">Thông tin riêng tư!</h4>
+                        <p class="text-muted">Người dùng này đã chọn không công khai danh sách chứng chỉ của họ.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            if (!res.ok) {
+                const errText = await extractError(res);
+                showPageAlert(errText, 'danger');
+                return;
+            }
+
+            const data = await res.json();
+
+            if (data.length === 0) {
+                list.innerHTML = `
+                    <div class="alert alert-info text-center py-5 shadow-sm rounded-4 border-0">
+                        <i class="bi bi-award fs-1 text-muted d-block mb-3"></i>
+                        <h4 class="alert-heading fw-bold">Chưa có chứng chỉ nào!</h4>
+                        <p class="text-muted">Hoàn thành các cuộc thi để nhận chứng chỉ và sự công nhận.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = data.map(cert => `
+                <div class="cert-card">
+                    <div class="cert-thumbnail">
+                        ${cert.thumbnailUrl ? `<img src="${cert.thumbnailUrl}" alt="Thumbnail">` : `<i class="bi bi-award fs-1 text-muted"></i>`}
+                    </div>
+                    <div class="cert-info">
+                        <div class="cert-title">${cert.competitionName}</div>
+                        <div class="cert-type">${cert.certificateType}</div>
+                        <div class="cert-date">Cấp ngày ${new Date(cert.issuedAt).toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}</div>
+                    </div>
+                    <div class="cert-actions">
+                        <a href="/Member/CertificateDetail?code=${cert.certificateCode}${targetUserId ? `&fromUserId=${targetUserId}` : ''}" class="btn-view-cert">
+                            Xem chứng chỉ
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+
+        } catch (err) {
+            showPageAlert('Đã xảy ra lỗi mạng khi tải danh sách chứng chỉ.', 'danger');
+        }
+    }
+
+    loadCertificates();
+</script>
+}

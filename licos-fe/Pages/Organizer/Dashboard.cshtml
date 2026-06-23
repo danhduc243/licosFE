@@ -1,0 +1,108 @@
+@page
+@model licos_fe.Pages.Organizer.DashboardModel
+@{
+    ViewData["Title"] = "Organizer Dashboard - Trang chủ";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+}
+
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Tổng quan Organizer</h2>
+    <a href="#" class="btn btn-primary fw-bold shadow-sm"><i class="bi bi-plus-lg me-2"></i>Cuộc thi mới</a>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-4 mb-5">
+    <div class="col-md-3">
+        <div class="card bg-white border-0 shadow-sm h-100 p-3">
+            <div class="d-flex align-items-center mb-2">
+                <div class="bg-primary bg-opacity-10 text-primary rounded p-2 me-3">
+                    <i class="bi bi-trophy fs-4"></i>
+                </div>
+                <h6 class="text-muted fw-bold mb-0 text-uppercase small">Tổng cuộc thi</h6>
+            </div>
+            <h2 class="fw-bold mb-0 ms-1">12</h2>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-white border-0 shadow-sm h-100 p-3">
+            <div class="d-flex align-items-center mb-2">
+                <div class="bg-success bg-opacity-10 text-success rounded p-2 me-3">
+                    <i class="bi bi-play-circle fs-4"></i>
+                </div>
+                <h6 class="text-muted fw-bold mb-0 text-uppercase small">Đang diễn ra</h6>
+            </div>
+            <h2 class="fw-bold mb-0 ms-1">3</h2>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-white border-0 shadow-sm h-100 p-3">
+            <div class="d-flex align-items-center mb-2">
+                <div class="bg-info bg-opacity-10 text-info rounded p-2 me-3">
+                    <i class="bi bi-people fs-4"></i>
+                </div>
+                <h6 class="text-muted fw-bold mb-0 text-uppercase small">Tổng người tham gia</h6>
+            </div>
+            <h2 class="fw-bold mb-0 ms-1">845</h2>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-white border-0 shadow-sm h-100 p-3">
+            <div class="d-flex align-items-center mb-2">
+                <div class="bg-warning bg-opacity-10 text-warning-emphasis rounded p-2 me-3">
+                    <i class="bi bi-file-earmark-check fs-4"></i>
+                </div>
+                <h6 class="text-muted fw-bold mb-0 text-uppercase small">Bài nộp</h6>
+            </div>
+            <h2 class="fw-bold mb-0 ms-1">210</h2>
+        </div>
+    </div>
+</div>
+
+<!-- Competitions List -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0">Cuộc thi của tôi</h5>
+        <div class="input-group w-auto">
+            <span class="input-group-text bg-light border-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" class="form-control bg-light border-0 form-control-sm" placeholder="Tìm kiếm...">
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4 border-0">Thông tin cuộc thi</th>
+                    <th class="border-0">Trạng thái</th>
+                    <th class="border-0 text-center">Nhóm</th>
+                    <th class="border-0 text-center">Bài nộp</th>
+                    <th class="text-end pe-4 border-0">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Enumerable.Range(1, 5))
+                {
+                    var isDraft = i == 2;
+                    var isOngoing = i == 1;
+                    var statusClass = isOngoing ? "bg-success" : (isDraft ? "bg-secondary" : "bg-primary");
+                    var statusText = isOngoing ? "Đang diễn ra" : (isDraft ? "Nháp" : "Đã kết thúc");
+
+                    <tr>
+                        <td class="ps-4 py-3">
+                            <h6 class="fw-bold mb-1"><a href="#" class="text-dark text-decoration-none">Global Innovation Challenge 202@(6-i)</a></h6>
+                            <small class="text-muted font-monospace">CODE: GIC@(6-i)</small>
+                        </td>
+                        <td><span class="badge @statusClass opacity-75">@statusText</span></td>
+                        <td class="text-center fw-bold">@(120 - i*10)</td>
+                        <td class="text-center fw-bold">@(95 - i*15)</td>
+                        <td class="text-end pe-4">
+                            <a href="#" class="btn btn-light btn-sm rounded-pill fw-bold text-primary">Quản lý</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

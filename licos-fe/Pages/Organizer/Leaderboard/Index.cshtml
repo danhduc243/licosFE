@@ -1,0 +1,479 @@
+@page "{competitionId:guid}"
+@model licos_fe.Pages.Organizer.Leaderboard.IndexModel
+
+@{
+    ViewData["Title"] = "Tính toán bảng xếp hạng";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+
+    var mode = Model.EvaluationModeCode;
+
+    var useJudge = mode == "WEIGHTED" || mode == "ORGANIZER_ONLY";
+    var useLike = mode == "WEIGHTED" || mode == "LIKE_ONLY";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/leaderboard.css" asp-append-version="true" />
+}
+
+<!-- ── Header ── -->
+<div class="lb-header">
+    <div class="lb-breadcrumb">
+        <a asp-page="/Competitions/Browse">Cuộc thi</a>
+        &nbsp;/&nbsp;
+        <span class="lb-breadcrumb-current">Phân tích xếp hạng</span>
+    </div>
+    <h1>Xem trước bảng xếp hạng</h1>
+    <p>Tính toán và công bố kết quả cuối cùng cho cuộc thi của bạn.</p>
+
+    <div class="lb-header-actions">
+
+        <!-- Reload -->
+        <form method="get" style="margin:0;">
+            <input type="hidden" name="competitionId" value="@Request.RouteValues["competitionId"]" />
+            <button type="submit" class="lb-btn-reload">
+                <i class="bi bi-arrow-clockwise"></i> Tính lại điểm
+            </button>
+        </form>
+
+        <!-- Publish -->
+        @{
+            var isPublished = Model.Leaderboard.Any(x => x.IsPublished);
+        }
+        <form method="post" asp-page-handler="Publish" style="margin:0;">
+            <input type="hidden" name="competitionId" value="@Request.RouteValues["competitionId"]" />
+            <button type="button"
+                    class="lb-btn-publish @(isPublished ? "is-published" : "")"
+                    @(isPublished ? "disabled" : "")
+                    data-bs-toggle="modal"
+                    data-bs-target="#confirmPublishModal">
+                <i class="bi bi-globe"></i>
+                @(isPublished ? "Đã công bố" : "Công bố kết quả")
+            </button>
+        </form>
+
+    </div>
+</div>
+
+<!--Alerts-->
+@if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span class="fw-medium">@Model.SuccessMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span class="fw-medium">@Model.ErrorMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ── Mid Row: Weights + Podium ── -->
+<div class="lb-mid-row">
+
+    <!-- Weights -->
+    <div class="lb-weights-card">
+        <h3><i class="bi bi-sliders me-1"></i> Cấu hình trọng số</h3>
+
+        @if (Model.Leaderboard != null && Model.Leaderboard.Any())
+        {
+            <div class="lb-weight-row">
+                <span class="lb-weight-label">Trọng số giám khảo</span>
+                <span class="lb-badge-blue">@Model.Leaderboard.First().OrganizerWeightPct%</span>
+            </div>
+            <div class="lb-weight-row">
+                <span class="lb-weight-label">Trọng số bình chọn</span>
+                <span class="lb-badge-teal">@Model.Leaderboard.First().LikeWeightPct%</span>
+            </div>
+        }
+        else
+        {
+            <div class="lb-weight-row">
+                <span class="lb-weight-label">Trọng số giám khảo</span>
+                <span class="lb-badge-blue">—</span>
+            </div>
+            <div class="lb-weight-row">
+                <span class="lb-weight-label">Trọng số bình chọn</span>
+                <span class="lb-badge-teal">—</span>
+            </div>
+        }
+
+        @* <hr class="lb-weights-divider" /> *@
+        @* <p class="lb-weights-note">
+            Thay đổi giá trị này trong trang cuộc thi để tự động tính lại điểm cuối.
+        </p> *@
+    </div>
+
+    <!-- Podium Top 3 -->
+    <div class="lb-podium-card">
+        <!-- 1st -->
+        <div class="lb-podium-place lb-podium-place--1st">
+            <span class="lb-podium-medal">🥇</span>
+            <span class="lb-podium-name">@(Model.First?.Name ?? "N/A")</span>
+            <span class="lb-podium-score">
+                @(Model.First != null ? Model.First.FinalScore.ToString("0.0") + " pts" : "—")
+            </span>
+        </div>
+        <!-- 2nd -->
+        <div class="lb-podium-place">
+            <span class="lb-podium-medal">🥈</span>
+            <span class="lb-podium-name">@(Model.Second?.Name ?? "N/A")</span>
+            <span class="lb-podium-score">
+                @(Model.Second != null ? Model.Second.FinalScore.ToString("0.0") + " pts" : "—")
+            </span>
+        </div>
+        <!-- 3rd -->
+        <div class="lb-podium-place">
+            <span class="lb-podium-medal">🥉</span>
+            <span class="lb-podium-name">@(Model.Third?.Name ?? "N/A")</span>
+            <span class="lb-podium-score">
+                @(Model.Third != null ? Model.Third.FinalScore.ToString("0.0") + " pts" : "—")
+            </span>
+        </div>
+    </div>
+
+</div>
+
+<!-- Leaderboard Table -->
+<div class="lb-table-card">
+    <div class="lb-table-header">
+        <h3>Danh sách xếp hạng đầy đủ</h3>
+        <div class="lb-search-wrap">
+            <span class="lb-search-icon"><i class="bi bi-search"></i></span>
+            <input id="lbSearch" type="text" placeholder="Tìm kiếm đội..." />
+        </div>
+    </div>
+
+    <div class="lb-table-scroll">
+        <table class="lb-table">
+            <thead>
+                <tr>
+                    <th class="center" style="width:70px;">Hạng</th>
+                    <th>Tên đội / cá nhân</th>
+                    @if (useJudge)
+                    {
+                        <th class="center">Điểm giám khảo</th>
+                    }
+                    @if (useLike)
+                    {
+                        <th class="center">Điểm bình chọn</th>
+                    }
+                    <th class="center th-final">Điểm Cuối</th>
+                    <th class="center">Giải thưởng</th>
+                </tr>
+            </thead>
+            <tbody id="lbBody">
+                @if (Model.Leaderboard != null && Model.Leaderboard.Any())
+                {
+                    foreach (var item in Model.Leaderboard)
+                    {
+                        var rank = item.RankNumber ?? 0;
+
+                        var rankClass = rank == 1 ? "lb-rank lb-rank--1"
+                        : rank == 2 ? "lb-rank lb-rank--2"
+                        : rank == 3 ? "lb-rank lb-rank--3"
+                        : "lb-rank lb-rank--other";
+
+                        var prizeClass = rank == 1 ? "lb-prize-badge lb-prize--1"
+                        : rank == 2 ? "lb-prize-badge lb-prize--2"
+                        : rank == 3 ? "lb-prize-badge lb-prize--3"
+                        : "";
+
+                        var prizeLabel = rank == 1 ? "Giải nhất"
+                        : rank == 2 ? "Giải nhì"
+                        : rank == 3 ? "Giải ba"
+                        : "—";
+
+                        <tr>
+                            <td>
+                                <div class="@rankClass">#@rank</div>
+                            </td>
+                            <td>
+                                <div class="lb-team-name">@item.Name</div>
+                                <a href="javascript:void(0)"
+                                   class="lb-team-link"
+                                   onclick="openSubmissionDetail('@item.SubmissionId')">
+                                    Xem chi tiết bài nộp →
+                                </a>
+                            </td>
+                            @if (useJudge)
+                            {
+                                <td class="lb-score-center">
+                                    @item.OrganizerNormalizedScore.ToString("0.0")
+                                </td>
+                            }
+
+                            @if (useLike)
+                            {
+                                <td class="lb-score-center">
+                                    @item.LikeNormalizedScore.ToString("0.0")
+                                </td>
+                            }
+                            <td class="lb-final-score-cell">
+                                <span class="lb-final-score-val">@item.FinalScore.ToString("0.00")</span>
+                            </td>
+                            <td class="lb-prize-cell">
+                                @if (rank <= 3)
+                                {
+                                    <span class="@prizeClass">@prizeLabel</span>
+                                }
+                                else
+                                {
+                                    <span class="lb-prize--none">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="lb-empty">
+                            Chưa có dữ liệu bảng xếp hạng
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+<!-- Modal xác nhận publish -->
+<div class="modal fade" id="confirmPublishModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    Xác nhận công bố kết quả
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-2">
+                    Bạn có chắc chắn muốn <strong>công bố bảng xếp hạng</strong> không?
+                </p>
+                <ul class="text-muted small mb-0">
+                    <li>Sau khi công bố, kết quả sẽ hiển thị cho tất cả người dùng.</li>
+                    <li>Bạn vẫn có thể chỉnh sửa điểm (nếu hệ thống cho phép).</li>
+                </ul>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                    Hủy
+                </button>
+
+                <form method="post" asp-page-handler="Publish">
+                    <input type="hidden" name="competitionId" value="@Model.CompetitionId" />
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-1"></i>
+                        Xác nhận công bố
+                    </button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Modal chi tiết điểm submission -->
+<div class="modal fade" id="submissionDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-bar-chart-line me-2"></i>
+                    Chi tiết điểm bài nộp
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body" id="submissionDetailBody">
+                <div class="text-center text-muted">
+                    Đang tải dữ liệu...
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        const competitionId = '@Model.CompetitionId';
+        const searchInput = document.getElementById('lbSearch');
+        const tbody = document.getElementById('lbBody');
+        const mode = '@Model.EvaluationModeCode';
+        const useJudge = mode === "WEIGHTED" || mode === "ORGANIZER_ONLY";
+        const useLike  = mode === "WEIGHTED" || mode === "LIKE_ONLY";
+        let debounceTimer;
+        const BASE_URL = (licosConfig.backendBaseUrl || "").replace(/\/$/, "");
+        
+
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                const keyword = searchInput.value;
+                const url = `/Organizer/Leaderboard/${competitionId}?handler=Search&search=${encodeURIComponent(keyword)}`;
+
+                fetch(url)
+                    .then(res => res.ok ? res.json() : [])
+                    .then(data => { if (data) renderTable(data); })
+                    .catch(err => console.error(err));
+            }, 400);
+        });
+
+        function renderTable(data) {
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="lb-empty">Không tìm thấy kết quả</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => {
+                const rank = item.rankNumber ?? 0;
+                const rankClass = rank === 1 ? 'lb-rank lb-rank--1'
+                                : rank === 2 ? 'lb-rank lb-rank--2'
+                                : rank === 3 ? 'lb-rank lb-rank--3'
+                                : 'lb-rank lb-rank--other';
+                const prizeClass = rank === 1 ? 'lb-prize-badge lb-prize--1'
+                                 : rank === 2 ? 'lb-prize-badge lb-prize--2'
+                                 : rank === 3 ? 'lb-prize-badge lb-prize--3' : '';
+                const prizeLabel = rank === 1 ? 'Giải nhất'
+                                 : rank === 2 ? 'Giải nhì'
+                                 : rank === 3 ? 'Giải ba' : '—';
+                const prizeHtml = rank <= 3
+                    ? `<span class="${prizeClass}">${prizeLabel}</span>`
+                    : `<span class="lb-prize--none">—</span>`;
+
+                return `
+                    <tr>
+                        <td><div class="${rankClass}">#${rank}</div></td>
+                        <td>
+                            <div class="lb-team-name">${item.name}</div>
+                            <a href="javascript:void(0)"
+                               class="lb-team-link"
+                              onclick="openSubmissionDetail('${item.submissionId}')">
+                                Xem chi tiết bài nộp →
+                            </a>
+                        </td>
+                        ${useJudge ? `<td class="lb-score-center">${Number(item.organizerNormalizedScore).toFixed(1)}</td>` : ""}
+
+                        ${useLike ? `<td class="lb-score-center">${Number(item.likeNormalizedScore).toFixed(1)}</td>` : ""}
+                        <td class="lb-final-score-cell">
+                            <span class="lb-final-score-val">${Number(item.finalScore).toFixed(2)}</span>
+                        </td>
+                        <td class="lb-prize-cell">${prizeHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+         document.querySelectorAll('#confirmPublishModal form').forEach(form => {
+            form.addEventListener('submit', function () {
+                const btn = form.querySelector('button[type="submit"]');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...';
+            });
+        });
+
+            async function openSubmissionDetail(submissionId) {
+            const modal = new bootstrap.Modal(document.getElementById('submissionDetailModal'));
+            const body = document.getElementById('submissionDetailBody');
+
+            body.innerHTML = `<div class="text-center text-muted">Đang tải dữ liệu...</div>`;
+            modal.show();
+
+            try {
+                const res = await fetch(`${BASE_URL}/api/scorefinalization/submission-score/${submissionId}`);
+                if (!res.ok) throw new Error("Failed to load");
+
+                const data = await res.json();
+
+                body.innerHTML = renderSubmissionDetail(data);
+
+            } catch (err) {
+                body.innerHTML = `
+                    <div class="alert alert-danger">
+                        Không thể tải dữ liệu chi tiết
+                    </div>`;
+                console.error(err);
+            }
+        }
+
+        function renderSubmissionDetail(data) {
+
+            const criteriaHtml = (data.criteriaScores || []).map(c => `
+                <tr>
+                    <td>${c.criterionName}</td>
+                    <td class="text-end">${Number(c.rawScore).toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="mb-3">
+                    <h5 class="mb-1">${data.title}</h5>
+                    <div class="text-muted">Đội: ${data.name}</div>
+                </div>
+
+                <div class="row mb-3">
+                   ${useJudge ? `
+                        <div class="col">
+                            <div class="border rounded p-2">
+                                <small>Giám khảo (raw)</small>
+                                <div class="fw-bold">${Number(data.organizerRawScore).toFixed(2)}</div>
+                            </div>
+                        </div>
+                   ` : ""}
+                   ${useJudge ? `
+                        <div class="col">
+                            <div class="border rounded p-2">
+                                <small>Giám khảo (normalized)</small>
+                                <div class="fw-bold">${Number(data.organizerNormalizedScore).toFixed(2)}</div>
+                            </div>
+                        </div>
+                   ` : ""}
+                    ${useLike ? `
+                        <div class="col">
+                            <div class="border rounded p-2">
+                                <small>Like score</small>
+                                <div class="fw-bold">${Number(data.likeNormalizedScore).toFixed(2)}</div>
+                            </div>
+                        </div>
+                    ` : ""}
+                    <div class="col">
+                        <div class="border rounded p-2 bg-light">
+                            <small>Final score</small>
+                            <div class="fw-bold fs-5">${Number(data.finalScore).toFixed(2)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h6>Điểm theo tiêu chí</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Tiêu chí</th>
+                            <th class="text-end">Điểm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${criteriaHtml || `<tr><td colspan="2" class="text-muted">Không có dữ liệu</td></tr>`}
+                    </tbody>
+                </table>
+            `;
+        }
+         setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.classList.remove('show');
+                el.classList.add('hide');
+            });
+        }, 20000);
+    </script>
+}

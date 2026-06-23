@@ -1,0 +1,237 @@
+@page "/V2/Mentor/Monitor/{id:guid}"
+@model licos_fe.Pages.V2.Mentor.MonitorModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Giám sát vận hành";
+    ViewData["RoleBadge"] = "MENTOR";
+    ViewData["ActivePage"] = "MentorMonitor";
+
+    var detail = Model.MonitorDetail;
+    var competition = detail?.Competition;
+    var metrics = detail?.Metrics;
+    var controls = detail?.Controls;
+    var timeZoneLabel = licos_fe.Auth.UserTimeZoneHelper.FormatTimeZoneLabel(Model.UserTimeZoneId);
+    var activeStageDeadline = Model.ResolveActiveStageDeadlineUtc();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-mentor.css" asp-append-version="true" />
+}
+
+<div class="v2-mentor-shell">
+    @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+    {
+        <div class="alert alert-success">@Model.FlashSuccess</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+    {
+        <div class="alert alert-warning">@Model.FlashError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.WarningMessage))
+    {
+        <div class="alert alert-warning">@Model.WarningMessage</div>
+    }
+
+    @if (detail is null || competition is null)
+    {
+        <div class="alert alert-warning">Không tìm thấy dữ liệu monitor cho cuộc thi này.</div>
+    }
+    else
+    {
+        <div class="v2-mentor-monitor-header mb-4">
+            <div>
+                <a asp-page="/V2/Mentor/Dashboard" class="btn btn-outline-secondary btn-sm mb-2">
+                    <i class="bi bi-arrow-left me-1"></i>Quay lại bảng điều khiển mentor
+                </a>
+                <h2 class="fw-bold mb-1">Bảng giám sát hoạt động</h2>
+                <p class="text-muted mb-0">
+                    Chỉ số trực tiếp cho <strong>@competition.Title</strong> (@competition.CompetitionCode).
+                </p>
+            </div>
+
+            <form method="post" asp-page-handler="Toggle" asp-route-id="@competition.CompetitionId" class="v2-mentor-emergency-card">
+                <div class="text-end">
+                    <div class="v2-mentor-emergency-title">Dừng khẩn cấp</div>
+                    <div class="v2-mentor-emergency-subtitle">
+                        @(Model.IsPaused
+                            ? "Tiếp tục hoạt động đang tạm dừng (hệ thống sẽ dời các mốc planning chưa diễn ra theo thời gian bắt đầu tạm dừng)"
+                            : "Tạm dừng toàn bộ hoạt động đang diễn ra")
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="v2-mentor-toggle-btn @(Model.IsPaused ? "is-paused" : "is-active")"
+                        disabled="@(!Model.CanToggle)">
+                    <i class="bi @(Model.IsPaused ? "bi-play-fill" : "bi-pause-fill")"></i>
+                    <span>@(Model.IsPaused ? "Tiếp tục" : "Tạm dừng")</span>
+                </button>
+
+                <input asp-for="ActionNote"
+                       class="form-control form-control-sm v2-mentor-emergency-note"
+                       placeholder="Ghi chú thao tác (không bắt buộc)"
+                       maxlength="500"
+                       disabled="@(!Model.CanToggle)" />
+            </form>
+        </div>
+
+        @if (Model.IsPaused)
+        {
+            <div class="alert alert-danger v2-mentor-suspended-banner mb-4">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>
+                        <div class="fw-bold">CUỘC THI ĐANG TẠM DỪNG NỘI BỘ</div>
+                    <div class="small">
+                        Cuộc thi đang tạm dừng. Giai đoạn hiệu lực: <strong>@Model.EffectiveStatusCode</strong>.
+                        @if (competition.PausedAt.HasValue)
+                        {
+                            <span>Tạm dừng lúc: @TimeZoneDateTimeHelper.Format(competition.PausedAt, Model.UserTimeZoneId) (@timeZoneLabel).</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(competition.PauseReason))
+                        {
+                            <span>Lý do: @competition.PauseReason</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="v2-mentor-stat-card h-100">
+                    <div class="v2-mentor-stat-icon">
+                        <i class="bi bi-signpost-2"></i>
+                    </div>
+                    <div>
+                        <div class="v2-mentor-stat-label">Giai đoạn hiện tại</div>
+                        <div class="v2-mentor-stat-value fs-4">@Model.ResolveActiveStageLabel()</div>
+                        @if (activeStageDeadline.HasValue)
+                        {
+                            <div class="small text-muted">Kết thúc lúc @TimeZoneDateTimeHelper.Format(activeStageDeadline.Value, Model.UserTimeZoneId)</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="v2-mentor-stat-card h-100">
+                    <div class="v2-mentor-stat-icon">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <div>
+                        <div class="v2-mentor-stat-label">Đã đăng ký</div>
+                        <div class="v2-mentor-stat-value">@((metrics?.RegisteredCount ?? 0).ToString("N0"))</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="v2-mentor-stat-card h-100">
+                    <div class="v2-mentor-stat-icon">
+                        <i class="bi bi-upload"></i>
+                    </div>
+                    <div>
+                        <div class="v2-mentor-stat-label">Bài nộp</div>
+                        <div class="v2-mentor-stat-value">@((metrics?.SubmissionCount ?? 0).ToString("N0"))</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="v2-mentor-stat-card h-100">
+                    <div class="v2-mentor-stat-icon">
+                        <i class="bi bi-flag"></i>
+                    </div>
+                    <div>
+                        <div class="v2-mentor-stat-label">Khiếu nại mở</div>
+                        <div class="v2-mentor-stat-value">@((metrics?.OpenAppealCount ?? 0).ToString("N0"))</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="v2-mentor-section h-100">
+                    <div class="v2-mentor-section-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-terminal me-2"></i>Nhật ký hoạt động hệ thống</h5>
+                        <span class="small text-muted">
+                            Tạo lúc: @TimeZoneDateTimeHelper.Format(detail.GeneratedAtUtc, Model.UserTimeZoneId) (@timeZoneLabel)
+                        </span>
+                    </div>
+                    <div class="v2-mentor-system-log">
+                        @if (detail.ActivityLogs.Count == 0)
+                        {
+                            <div class="p-3 small text-muted">Chưa có nhật ký hoạt động cho cuộc thi này.</div>
+                        }
+                        else
+                        {
+                            foreach (var log in detail.ActivityLogs)
+                            {
+                                var detailSummary = Model.ResolveLogDetailSummary(log);
+                                <div class="v2-mentor-log-line">
+                                    <div class="v2-mentor-log-main">
+                                        <span class="v2-mentor-log-time">[@TimeZoneDateTimeHelper.Format(log.OccurredAtUtc, Model.UserTimeZoneId, "HH:mm:ss")]</span>
+                                        <span class="v2-mentor-log-action">@log.ActionCode</span>
+                                        <span class="v2-mentor-log-actor">bởi @Model.ResolveLogActor(log)</span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(detailSummary))
+                                    {
+                                        <div class="v2-mentor-log-detail">@detailSummary</div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="v2-mentor-section h-100">
+                    <div class="v2-mentor-section-header">
+                        <h5 class="mb-0">Thao tác quản trị</h5>
+                    </div>
+                    <div class="v2-mentor-section-body">
+                        <p class="small text-muted mb-3">
+                            Các thao tác dưới đây được giữ để bám layout SC-35 nhưng đang tạm hoãn ngoài phạm vi UC-MEN-02.
+                        </p>
+
+                        <div class="list-group v2-mentor-disabled-actions">
+                            <button type="button" class="list-group-item list-group-item-action disabled">
+                                <i class="bi bi-envelope-fill me-2"></i>
+                                Nhắn tin cho ban tổ chức
+                                <span class="badge text-bg-secondary ms-2">Tạm hoãn</span>
+                            </button>
+
+                            <button type="button" class="list-group-item list-group-item-action disabled">
+                                <i class="bi bi-fast-forward-fill me-2"></i>
+                                Buộc chuyển giai đoạn
+                                <span class="badge text-bg-secondary ms-2">Tạm hoãn</span>
+                            </button>
+
+                            <button type="button" class="list-group-item list-group-item-action disabled">
+                                <i class="bi bi-trash-fill me-2"></i>
+                                Buộc xóa cuộc thi
+                                <span class="badge text-bg-secondary ms-2">Tạm hoãn</span>
+                            </button>
+                        </div>
+
+                        <hr />
+                        <div class="small text-muted">
+                            Tình trạng quyền điều khiển:
+                            <div>- Có thể tạm dừng: <strong>@(controls?.CanSuspend == true ? "Có" : "Không")</strong></div>
+                            <div>- Có thể tiếp tục: <strong>@(controls?.CanContinue == true ? "Có" : "Không")</strong></div>
+                            <div>- Giai đoạn hiệu lực: <strong>@Model.EffectiveStatusCode</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

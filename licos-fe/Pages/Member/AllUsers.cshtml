@@ -1,0 +1,211 @@
+@page
+@model licos_fe.Pages.Member.AllUsersModel
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Danh sách Người Dùng";
+    ViewData["ActivePage"] = "AllUsers";
+}
+
+<!-- Nhúng Tailwind CSS qua CDN để style nhanh gọn -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Nhúng thư viện icon Lucide -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+    /* Tùy chỉnh thanh cuộn cho mượt mà */
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+    }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+</style>
+
+<!-- Container chính -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Tiêu đề trang -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900">Danh sách Người dùng</h1>
+        <p class="text-gray-500 mt-2">Quản lý tất cả thành viên trong hệ thống (@Model.TotalCount người dùng)</p>
+    </div>
+
+    <!-- Thanh công cụ: Tìm kiếm & Lọc -->
+    <form method="get" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-8 flex flex-col md:flex-row gap-4 justify-between items-center">
+
+        <!-- Ô Tìm kiếm -->
+        <div class="relative w-full md:w-1/3">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i data-lucide="search" class="w-5 h-5 text-gray-400"></i>
+            </div>
+            <input type="text" name="search" value="@Model.Search" placeholder="Tìm kiếm theo tên hoặc email..."
+                   class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors">
+        </div>
+
+        <!-- Bộ lọc thời gian -->
+        <div class="flex flex-col sm:flex-row w-full md:w-auto gap-3 items-center">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <span class="text-sm text-gray-600 whitespace-nowrap">Từ ngày:</span>
+                <input type="date" name="fromDate" value="@Model.FromDate"
+                       class="block w-full sm:w-auto px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm text-gray-700">
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <span class="text-sm text-gray-600 whitespace-nowrap">Đến ngày:</span>
+                <input type="date" name="toDate" value="@Model.ToDate"
+                       class="block w-full sm:w-auto px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm text-gray-700">
+            </div>
+            <button type="submit"
+                    class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors font-medium text-sm">
+                <i data-lucide="filter" class="w-4 h-4"></i> Lọc
+            </button>
+        </div>
+    </form>
+
+    <!-- Danh sách người dùng dạng Lưới (Grid) -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4" id="userGrid">
+
+        @if (Model.Users.Count == 0)
+        {
+            <div class="col-span-full text-center py-12">
+                <i data-lucide="users" class="w-16 h-16 text-gray-300 mx-auto mb-4"></i>
+                <p class="text-gray-500 text-lg">Không tìm thấy người dùng nào.</p>
+            </div>
+        }
+
+        @foreach (var user in Model.Users)
+        {
+            <a href="/Profile?id=@user.UserId" class="block user-card bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col items-center justify-center text-center hover:shadow-md transition-shadow cursor-pointer group">
+                <div class="relative mb-3">
+                    @if (!string.IsNullOrWhiteSpace(user.AvatarUrl))
+                    {
+                        <img src="@user.AvatarUrl" alt="Avatar"
+                             class="w-20 h-20 rounded-full object-cover border-4 border-gray-50 group-hover:border-blue-50 transition-colors">
+                    }
+                    else
+                    {
+                        var initial = !string.IsNullOrWhiteSpace(user.FullName)
+                            ? user.FullName.Substring(0, 1).ToUpper()
+                            : (user.Email ?? "?").Substring(0, 1).ToUpper();
+                        <div class="w-20 h-20 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-2xl font-bold border-4 border-gray-50 group-hover:border-blue-50 transition-colors">
+                            @initial
+                        </div>
+                    }
+
+                    @if (user.IsOnline)
+                    {
+                        <div class="absolute bottom-1 right-1 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full" title="Online"></div>
+                    }
+                    else
+                    {
+                        <div class="absolute bottom-1 right-1 w-3.5 h-3.5 bg-gray-400 border-2 border-white rounded-full" title="Offline"></div>
+                    }
+                </div>
+                <h3 class="font-semibold text-gray-800 user-name">@(user.FullName ?? user.Email)</h3>
+                <p class="text-xs text-gray-500 mt-1">Tham gia: @(user.CreatedAt?.ToString("dd/MM/yyyy") ?? "N/A")</p>
+            </a>
+        }
+
+    </div>
+
+    <!-- Phân trang (Pagination) -->
+    @if (Model.TotalPages > 1)
+    {
+        <div class="mt-8 flex justify-center">
+            <nav class="flex items-center gap-1">
+                @{
+                    // Build base query string (preserve search/filter params)
+                    var baseQs = "";
+                    if (!string.IsNullOrWhiteSpace(Model.Search))
+                        baseQs += $"&search={Uri.EscapeDataString(Model.Search)}";
+                    if (!string.IsNullOrWhiteSpace(Model.FromDate))
+                        baseQs += $"&fromDate={Uri.EscapeDataString(Model.FromDate)}";
+                    if (!string.IsNullOrWhiteSpace(Model.ToDate))
+                        baseQs += $"&toDate={Uri.EscapeDataString(Model.ToDate)}";
+                }
+
+                @* Previous button *@
+                @if (Model.CurrentPage > 1)
+                {
+                    <a href="?currentPage=@(Model.CurrentPage - 1)@baseQs"
+                       class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </a>
+                }
+                else
+                {
+                    <button disabled class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 disabled:opacity-50">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                }
+
+                @* Page numbers *@
+                @{
+                    int startPage = Math.Max(1, Model.CurrentPage - 2);
+                    int endPage = Math.Min(Model.TotalPages, Model.CurrentPage + 2);
+                }
+
+                @if (startPage > 1)
+                {
+                    <a href="?currentPage=1@baseQs"
+                       class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium">1</a>
+                    @if (startPage > 2)
+                    {
+                        <span class="px-2 py-2 text-gray-400">...</span>
+                    }
+                }
+
+                @for (int i = startPage; i <= endPage; i++)
+                {
+                    if (i == Model.CurrentPage)
+                    {
+                        <button class="px-3 py-2 rounded-lg bg-blue-600 text-white font-medium">@i</button>
+                    }
+                    else
+                    {
+                        <a href="?currentPage=@i@baseQs"
+                           class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium">@i</a>
+                    }
+                }
+
+                @if (endPage < Model.TotalPages)
+                {
+                    @if (endPage < Model.TotalPages - 1)
+                    {
+                        <span class="px-2 py-2 text-gray-400">...</span>
+                    }
+                    <a href="?currentPage=@Model.TotalPages@baseQs"
+                       class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium">@Model.TotalPages</a>
+                }
+
+                @* Next button *@
+                @if (Model.CurrentPage < Model.TotalPages)
+                {
+                    <a href="?currentPage=@(Model.CurrentPage + 1)@baseQs"
+                       class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </a>
+                }
+                else
+                {
+                    <button disabled class="px-3 py-2 rounded-lg border border-gray-200 text-gray-600 disabled:opacity-50">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                }
+            </nav>
+        </div>
+    }
+
+</div>
+
+<script>
+    lucide.createIcons();
+</script>

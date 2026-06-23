@@ -1,0 +1,315 @@
+.competition-page-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.competition-alert-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.template-card {
+    background: #ffffff;
+    border: 1px solid #e5eaf1;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(15, 35, 95, 0.06);
+}
+
+.template-card-header {
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid #edf1f7;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.template-card-body {
+    padding: 1rem 1.15rem;
+}
+
+.template-card-footer {
+    padding: 0.9rem 1.15rem;
+    border-top: 1px solid #edf1f7;
+    background: #fafcff;
+}
+
+.template-metric-grid {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.metric-tile {
+    border: 1px solid #dfe7f4;
+    border-radius: 12px;
+    padding: 0.85rem 0.95rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.metric-tile-label {
+    color: #5e6475;
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.35rem;
+}
+
+.metric-tile-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1c2744;
+    line-height: 1.2;
+}
+
+.competition-filter-toolbar {
+    padding: 0.95rem 1.1rem;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    background: #f9fbff;
+}
+
+.competition-table-shell {
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.competition-table-shell .table {
+    margin-bottom: 0;
+}
+
+.competition-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: #1f2c4d;
+}
+
+.competition-section-subtitle {
+    margin: 0.2rem 0 0;
+    color: #677089;
+    font-size: 0.875rem;
+}
+
+.competition-empty-state {
+    border: 1px dashed #c8d5ea;
+    border-radius: 12px;
+    background: #f7faff;
+    padding: 1.15rem;
+    text-align: center;
+    color: #63708c;
+}
+
+.timeline-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.timeline-item {
+    border: 1px solid #e4ebf7;
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    background: #fbfdff;
+}
+
+.timeline-label {
+    color: #5e6983;
+    font-size: 0.79rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.timeline-value {
+    margin-top: 0.3rem;
+    color: #1f2a44;
+    font-weight: 600;
+}
+
+.dense-action-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.dense-action-form .form-control,
+.dense-action-form .form-select {
+    min-width: 170px;
+}
+
+.status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    padding: 0.28rem 0.58rem;
+    border-radius: 999px;
+    border: 1px solid #d6e2f6;
+    background: #f4f8ff;
+    color: #284780;
+    font-weight: 600;
+}
+
+.competition-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.sticky-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 11;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid #e5eaf1;
+    padding: 0.85rem 0.95rem;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+
+.details-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.details-meta-item {
+    border: 1px solid #e5eaf1;
+    border-radius: 10px;
+    padding: 0.7rem 0.8rem;
+    background: #fbfdff;
+}
+
+.details-meta-label {
+    color: #5b6782;
+    font-size: 0.77rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+
+.details-meta-value {
+    margin-top: 0.25rem;
+    color: #1f2c4a;
+    font-weight: 600;
+}
+
+.full-width-table th {
+    white-space: nowrap;
+}
+
+.inline-note {
+    color: #657189;
+    font-size: 0.82rem;
+}
+
+.media-preview-card {
+    aspect-ratio: 1/1;
+    background-color: #f8f9fa;
+}
+
+.media-preview-card .media-overlay {
+    transition: opacity 0.25s ease-in-out;
+}
+
+.media-preview-card:hover .media-overlay {
+    opacity: 1 !important;
+}
+
+.hover-elevate {
+    transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+}
+
+.hover-elevate:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.transition-all {
+    transition: all 0.3s ease-in-out;
+}
+
+.object-fit-cover {
+    object-fit: cover;
+}
+
+.media-time-badge {
+    position: absolute;
+    bottom: 1rem;
+    right: 1rem;
+    left: auto;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #fff;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    z-index: 1060;
+    pointer-events: none;
+    display: none;
+}
+
+.modal .btn-close {
+    z-index: 2050 !important;
+    position: relative;
+}
+
+@media (max-width: 1200px) {
+    .template-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .details-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .competition-page-shell {
+        gap: 0.85rem;
+    }
+
+    .template-card-header,
+    .template-card-body,
+    .template-card-footer {
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+    }
+
+    .template-metric-grid,
+    .details-meta-grid,
+    .timeline-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .competition-filter-toolbar .text-md-end {
+        text-align: left !important;
+    }
+
+    .dense-action-form {
+        justify-content: flex-start;
+    }
+
+    .dense-action-form .form-control,
+    .dense-action-form .form-select {
+        width: 100%;
+        min-width: 0;
+    }
+}

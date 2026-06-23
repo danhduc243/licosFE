@@ -1,0 +1,139 @@
+@page "/Posts"
+@model licos_fe.Pages.HomesModel
+@{
+    ViewData["Title"] = "Homes";
+    Layout = "_PublicLayout";
+}
+
+@section Styles {
+    <style>
+        /* Base Mock Layout Styles */
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .navbar-brand {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        /* Specific Page Styles from section Styles */
+        .hero-section {
+            background: linear-gradient(135deg, #0d6efd 0%, #00d2ff 100%);
+            color: white;
+            padding: 5rem 0;
+            position: relative;
+        }
+        .post-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .post-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+    </style>
+}
+
+@section DashboardHeader {
+    <section class="hero-section text-center position-relative overflow-hidden mb-5 rounded-4 shadow-sm">
+        <div class="container position-relative z-1">
+            <h1 class="display-3 fw-bold mb-3">Chào mừng đến LICOS</h1>
+            <p class="lead mb-4 fw-light">Khám phá, Tham gia và Toả sáng cùng Hệ thống Thông tin & Cuộc thi Phòng Lab.</p>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="#featured-posts" class="btn btn-outline-light btn-lg px-4 rounded-pill text-decoration-none">Cập nhật mới nhất</a>
+            </div>
+        </div>
+        <!-- Decorative SVG -->
+        <svg class="position-absolute bottom-0 start-0 w-100" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,64L80,69.3C160,75,320,85,480,80C640,75,800,53,960,48C1120,43,1280,53,1360,58.7L1440,64L1440,120L1360,120C1280,120,1120,120,960,120C800,120,640,120,480,120C320,120,160,120,80,120L0,120Z" fill="white"></path>
+        </svg>
+    </section>
+}
+
+<!-- Highlights Section -->
+<section class="py-5 bg-light mb-5 rounded-4">
+    <div class="container">
+        <div class="row text-center g-4">
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm p-4">
+                    <div class="card-body">
+                        <i class="bi bi-trophy display-4 text-warning mb-3"></i>
+                        <h3 class="fw-bold fs-2 text-dark">50+</h3>
+                        <p class="text-muted mb-0">Cuộc thi đã tổ chức</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm p-4">
+                    <div class="card-body">
+                        <i class="bi bi-people display-4 text-primary mb-3"></i>
+                        <h3 class="fw-bold fs-2 text-dark">5,000+</h3>
+                        <p class="text-muted mb-0">Người tham gia</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm p-4">
+                    <div class="card-body">
+                        <i class="bi bi-award display-4 text-success mb-3"></i>
+                        <h3 class="fw-bold fs-2 text-dark">1,200+</h3>
+                        <p class="text-muted mb-0">Chứng chỉ đã cấp</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Posts -->
+<section id="featured-posts" class="py-5 bg-white">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0">Bài viết nổi bật</h2>
+            <a asp-page="/Public/News/Index" class="btn btn-outline-primary btn-sm text-decoration-none">Xem Tất Cả Bài Viết</a>
+        </div>
+        
+        <div class="row g-4">
+            @if (Model.FeaturedPosts.Any())
+            {
+                @foreach (var post in Model.FeaturedPosts)
+                {
+                    <div class="col-md-4">
+                        <div class="card post-card h-100">
+                            @if (!string.IsNullOrEmpty(post.CoverMediaUrl))
+                            {
+                                <img src="@post.CoverMediaUrl" class="card-img-top" alt="@post.Title" style="height: 200px; object-fit: cover;">
+                            }
+                            else
+                            {
+                                <div class="card-img-top bg-secondary d-flex align-items-center justify-content-center" style="height: 200px;">
+                                    <i class="bi bi-image text-white display-4"></i>
+                                </div>
+                            }
+                            <div class="card-body d-flex flex-column">
+                                <span class="badge bg-primary w-25 mb-2">Sự kiện</span>
+                                <h5 class="card-title fw-bold">@post.Title</h5>
+                                <p class="card-text text-muted small"><i class="bi bi-calendar3 me-1"></i> @(post.PublishedAt?.ToString("MMM dd, yyyy") ?? post.CreatedAt.ToString("MMM dd, yyyy"))   by @(post.Author?.FullName ?? post.CreatedByUserName ?? "Admin")</p>
+                                <p class="card-text flex-grow-1">@(string.IsNullOrWhiteSpace(post.Excerpt) ? "Nhấp để xem nội dung bài viết." : post.Excerpt)</p>
+                            </div>
+                            <div class="card-footer bg-white border-top-0 pb-3">
+                                <a asp-page="/Public/News/Post" asp-route-id="@post.PublicPostId" class="btn btn-outline-primary w-100 rounded-pill text-decoration-none">Đọc Bài Viết</a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="col-12 text-center py-5">
+                    <p class="text-muted">Hiện chưa có bài viết nổi bật.</p>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+
+

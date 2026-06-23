@@ -1,0 +1,902 @@
+@page "{id:guid}/Prize"
+@using System.Text.Json
+@model licos_fe.Pages.Competitions.PrizeManagementModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    ViewData["Title"] = "Quản lý Giải thưởng";
+    ViewData["CompetitionId"] = Model.Competition?.CompetitionId;
+    var prizesJson = JsonSerializer.Serialize(Model.Prizes);
+}
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+    @@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+    .font-display {
+        font-family: 'Space Grotesk', sans-serif;
+    }
+    
+    .hover-shadow:hover {
+        box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15) !important;
+        transition: box-shadow 0.3s ease-in-out;
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4 mt-2 font-display">
+    <div>
+        <h2 class="mb-0 fw-bold text-dark">Quản lý Giải thưởng</h2>
+        <p class="text-muted small mb-0">Cấu hình phần thưởng cho người tham gia và những người chiến thắng hàng đầu của cuộc thi.</p>
+    </div>
+    @if (Model.IsLocked)
+    {
+        <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center gap-3 mb-0 py-2 px-3 rounded-3">
+            <span class="material-symbols-outlined text-warning">lock</span>
+            <div class="small fw-medium">Cấu hình đã khóa vì cuộc thi đã mở đăng ký.</div>
+        </div>
+    }
+    <div class="d-flex gap-2">
+        <a href="/Organizer/Certificates/Index/@ViewContext.RouteData.Values["id"]" class="btn btn-outline-primary d-flex align-items-center gap-2 px-3 shadow-sm border-primary">
+            <span class="material-symbols-outlined fs-5">verified</span>
+            Quản lý Chứng nhận
+        </a>
+        <a href="/V2/Competitions/Manage/@ViewContext.RouteData.Values["id"]" class="text-decoration-none text-muted d-inline-flex align-items-center mb-2 hover-text-primary-blue transition-all fw-medium">
+            <span class="material-symbols-outlined fs-6 me-1">arrow_back</span>
+            Quay lại Chi tiết Cuộc thi
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 pb-5 mb-5" id="prize-app">
+    <input type="hidden" id="antiForgeryToken" name="__RequestVerificationToken" value="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken" />
+    <!-- Participant Prize Section -->
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0 fw-bold">Giải thưởng Người tham gia</h4>
+            <span class="badge bg-primary text-white rounded-pill px-3 py-2">Phần thưởng Tham gia Tiêu chuẩn</span>
+        </div>
+        
+        <div class="card shadow-sm border-0 rounded-4 mb-3 bg-light-subtle">
+            <div class="card-body p-3">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="material-symbols-outlined text-primary mt-1">info</span>
+                    <div>
+                        <h6 class="fw-bold mb-1">Cấu hình Kinh phí Tham gia</h6>
+                        <p class="text-secondary small mb-2">Giá trị kinh phí cho mỗi phần thưởng tham gia được tính theo công thức:</p>
+                        <div class="bg-white p-2 rounded border border-light-dark shadow-sm mb-2">
+                            <code class="text-primary fw-bold">Tổng kinh phí = (Tiền mặt + Giá trị vật phẩm) × Số lượng đăng ký tối đa</code>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-secondary-subtle text-secondary py-2 px-3 border border-secondary-subtle rounded-pill fw-semibold">
+                                Số lượng đăng ký tối đa hiện tại: <span class="text-primary fw-bold fs-6">@(Model.Competition?.MaxTeams ?? 0)</span>
+                            </span>
+                            <span class="badge bg-info-subtle text-info py-2 px-3 border border-info-subtle rounded-pill fw-semibold d-flex align-items-center gap-1">
+                                <span class="material-symbols-outlined fs-6">payments</span>
+                                Tổng ngân sách cuộc thi: <span class="text-primary fw-bold fs-6 ms-1">@(Model.Competition?.TotalBudgetVnd.ToString("N0") ?? "0")</span> ₫
+                            </span>
+                            @if (Model.Competition?.MaxTeams == null || Model.Competition.MaxTeams <= 0)
+                            {
+                                <span class="badge bg-danger-subtle text-danger py-2 px-3 border border-danger-subtle rounded-pill fw-semibold d-flex align-items-center gap-1">
+                                    <span class="material-symbols-outlined fs-6">warning</span> Cần cấu hình Số lượng đăng ký trước
+                                </span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 rounded-4" id="participant-card">
+            <div class="card-body p-4">
+                <input type="hidden" class="prize-id" value="" />
+                <input type="hidden" class="prize-rank-from" value="" />
+                <input type="hidden" class="prize-rank-to" value="" />
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary small">Tên Giải thưởng</label>
+                        <input type="text" class="form-control prize-name" placeholder="Chứng nhận Tham gia & Kỷ niệm chương" maxlength="200" @(Model.IsLocked ? "disabled" : "") />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold text-secondary small">Mô tả</label>
+                        <input type="text" class="form-control prize-desc" placeholder="Mô tả cho giải thưởng..." maxlength="1000" @(Model.IsLocked ? "disabled" : "") />
+                    </div>
+                </div>
+
+                <!-- Dynamic Rewards Container -->
+                <div class="dynamic-rewards mb-3"></div>
+
+                <!-- Add Reward Actions -->
+                @if (!Model.IsLocked)
+                {
+                    @if (Model.Competition?.MaxTeams > 0)
+                    {
+                        <div class="dropdown">
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill fw-semibold add-reward-btn d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span class="material-symbols-outlined fs-5">add</span> Thêm Phần thưởng
+                            </button>
+                            <ul class="dropdown-menu shadow border-0 p-2">
+                                <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-cash-btn" type="button"><span class="material-symbols-outlined fs-5">payments</span> Thêm Tiền mặt</button></li>
+                                <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-cert-btn" type="button"><span class="material-symbols-outlined fs-5">verified</span> Thêm Chứng nhận</button></li>
+                                <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-phys-btn" type="button"><span class="material-symbols-outlined fs-5">inventory_2</span> Thêm Hiện vật</button></li>
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="btn btn-outline-danger btn-sm rounded-pill fw-semibold d-flex align-items-center gap-1 opacity-75" type="button" disabled title="Tùy chọn này bị vô hiệu hóa vì chưa có Max Teams">
+                            <span class="material-symbols-outlined fs-5">block</span> Cần thiết lập số lượng đăng ký tối đa
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Winner Prizes Section -->
+    <div class="col-12 mt-5 font-display">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0 fw-bold">Giải thưởng người Thắng cuộc</h4>
+            <button class="btn btn-primary rounded-pill fw-bold shadow-sm d-flex align-items-center gap-2 px-4 @(Model.IsLocked ? "disabled" : "")" id="btn-add-winner" @(Model.IsLocked ? "disabled" : "")>
+                <span class="material-symbols-outlined fs-5">add_circle</span> Thêm Giải thưởng Thắng cuộc
+            </button>
+        </div>
+
+        <div id="winner-list" class="d-flex flex-column gap-4">
+            <!-- Winner cards generated here -->
+        </div>
+    </div>
+</div>
+
+<!-- Floating Footer -->
+<div class="position-fixed bottom-0 start-0 w-100 bg-white border-top p-3 shadow-lg font-display" style="z-index: 1040;">
+    <div class="container d-flex justify-content-end gap-3">
+        <a asp-page="/Competitions/Edit" asp-route-id="@Model.Competition?.CompetitionId" class="btn btn-outline-secondary px-4 fw-semibold d-flex align-items-center gap-2">
+            <span class="material-symbols-outlined fs-5">close</span> Hủy thay đổi
+        </a>
+        <button id="btn-save-prizes" class="btn btn-primary px-4 fw-bold shadow-sm d-flex align-items-center gap-2" @(Model.IsLocked ? "disabled" : "")>
+            <span class="material-symbols-outlined fs-5">@(Model.IsLocked ? "lock" : "save")</span>
+            @(Model.IsLocked ? "Cấu hình đã khóa" : "Lưu Cấu hình Giải thưởng")
+        </button>
+    </div>
+</div>
+
+<!-- Template: Winner Card -->
+<template id="tpl-winner-card">
+    <div class="card shadow-sm border-0 rounded-4 winner-card position-relative">
+        <div class="card-header bg-light border-bottom-0 py-3 d-flex justify-content-between align-items-center rounded-top-4">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary rounded-circle p-2 rank-badge" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 1rem;">1</span>
+                <h5 class="mb-0 fw-bold prize-title">Giải thưởng Top 1</h5>
+                <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1 ms-2 d-flex align-items-center gap-1 border border-success-subtle"><span class="material-symbols-outlined fs-6">check_circle</span> Bao gồm Phần thưởng Tham gia</span>
+            </div>
+            @if (!Model.IsLocked)
+            {
+                <button class="btn btn-sm btn-outline-danger rounded-pill fw-semibold btn-remove-winner px-3 d-flex align-items-center gap-1 transition-all"><span class="material-symbols-outlined fs-5">delete</span> Xóa</button>
+            }
+        </div>
+        <div class="card-body p-4">
+            <input type="hidden" class="prize-id" value="" />
+            <input type="hidden" class="prize-rank-from" value="" />
+            <input type="hidden" class="prize-rank-to" value="" />
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold text-secondary small">Tên Giải thưởng</label>
+                    <input type="text" class="form-control prize-name" placeholder="VD: Nhà Vô địch" maxlength="200" @(Model.IsLocked ? "disabled" : "") />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold text-secondary small">Mô tả</label>
+                    <input type="text" class="form-control prize-desc" placeholder="Mô tả giải thưởng..." maxlength="1000" @(Model.IsLocked ? "disabled" : "") />
+                </div>
+            </div>
+
+            <div class="dynamic-rewards mb-3 d-flex flex-column gap-2"></div>
+
+            @if (!Model.IsLocked)
+            {
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm rounded-pill fw-semibold add-reward-btn d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="material-symbols-outlined fs-5">add</span> Thêm Phần thưởng
+                    </button>
+                    <ul class="dropdown-menu shadow border-0 p-2">
+                        <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-cash-btn" type="button"><span class="material-symbols-outlined fs-5">payments</span> Thêm Tiền mặt</button></li>
+                        <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-cert-btn" type="button"><span class="material-symbols-outlined fs-5">verified</span> Thêm Chứng nhận</button></li>
+                        <li><button class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2 text-primary fw-semibold add-phys-btn" type="button"><span class="material-symbols-outlined fs-5">inventory_2</span> Thêm Hiện vật</button></li>
+                    </ul>
+                </div>
+            }
+        </div>
+    </div>
+</template>
+
+<!-- Offcanvas: Physical Reward -->
+<div class="offcanvas offcanvas-end shadow" tabindex="-1" id="physicalRewardDrawer">
+    <div class="offcanvas-header border-bottom bg-light">
+        <h5 class="offcanvas-title fw-bold">Thêm Phần thưởng Hiện vật</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="mb-4">
+            <label class="form-label fw-semibold small">Ảnh Phần thưởng (Tùy chọn)</label>
+            <input type="hidden" id="drawer-reward-image-id" value="" />
+            <input type="hidden" id="drawer-reward-image-url" value="" />
+            
+            <div id="drawer-image-dropzone" class="border border-2 border-dashed rounded-3 p-4 text-center bg-light cursor-pointer transition-all position-relative overflow-hidden" style="min-height: 250px; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                <input type="file" id="drawer-image-input" accept="image/png, image/jpeg" class="d-none">
+                
+                <div id="drawer-image-placeholder">
+                    <div class="bg-white rounded-circle shadow-sm mb-2 text-secondary d-flex align-items-center justify-content-center mx-auto" style="width: 48px; height: 48px;">
+                        <span class="material-symbols-outlined fs-3">cloud_upload</span>
+                    </div>
+                    <p class="text-secondary small mb-0">Kéo thả hoặc nhấp để tải lên</p>
+                </div>
+                
+                <div id="drawer-image-preview-container" class="d-none w-100 h-100 position-absolute top-0 start-0">
+                    <img id="drawer-image-preview" src="" alt="Preview" class="w-100 h-100" style="object-fit: cover;" />
+                    <button type="button" id="btn-remove-drawer-image" class="btn btn-danger btn-sm rounded-circle position-absolute d-flex align-items-center justify-content-center p-0 shadow" style="top: 8px; right: 8px; width: 28px; height: 28px; background-color: rgba(220, 53, 69, 0.9); border: none;">
+                        <span class="material-symbols-outlined fs-5">close</span>
+                    </button>
+                </div>
+                
+                <!-- Spinner overlay -->
+                <div id="drawer-image-spinner" class="d-none w-100 h-100 position-absolute top-0 start-0 bg-white bg-opacity-75 d-flex flex-column align-items-center justify-content-center" style="z-index: 10;">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <span class="small fw-semibold text-primary">Đang tải lên...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold small">Tên Phần thưởng</label>
+            <input type="text" class="form-control" id="drawer-reward-name" placeholder="VD: Bàn phím cơ" maxlength="200" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold small">Mệnh giá (VNĐ)</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0">₫</span>
+                <input type="number" class="form-control border-start-0" id="drawer-reward-value" placeholder="0" />
+            </div>
+        </div>
+        <div class="mb-4">
+            <label class="form-label fw-semibold small">Mô tả</label>
+            <textarea class="form-control" id="drawer-reward-desc" rows="3" placeholder="Chi tiết ngắn gọn về vật phẩm..." maxlength="1000"></textarea>
+        </div>
+        
+        <button type="button" class="btn btn-primary w-100 fw-bold" id="btn-confirm-physical">Xác nhận Vật phẩm Thưởng</button>
+    </div>
+</div>
+
+<!-- Modal: Certificate Picker -->
+<div class="modal fade" id="certModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom-0 pb-0 px-4 pt-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Chọn Mẫu Chứng nhận</h5>
+                    <p class="text-muted small mb-0 mt-1">Nhấp vào một mẫu để chọn cho bậc giải thưởng này.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Loading state -->
+                <div id="cert-modal-loading" class="text-center py-5">
+                    <div class="spinner-border text-primary mb-3" role="status"></div>
+                    <p class="text-muted small">Đang tải mẫu chứng nhận...</p>
+                </div>
+                <!-- Empty state -->
+                <div id="cert-modal-empty" class="text-center py-5 d-none">
+                    <span class="material-symbols-outlined fs-1 text-muted d-block mb-2">verified_user</span>
+                    <p class="text-muted">Không tìm thấy mẫu chứng nhận nào.</p>
+                    <a id="cert-modal-create-link" href="/Organizer/Certificates/Template/@ViewContext.RouteData.Values["id"]" class="btn btn-outline-primary btn-sm rounded-pill mt-1">Tạo Chứng nhận</a>
+                </div>
+                <!-- Grid -->
+                <div id="cert-modal-grid" class="row g-3 d-none" style="max-height: 420px; overflow-y: auto;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const initialPrizes = @Html.Raw(prizesJson);
+            const competitionId = '@Model.Competition?.CompetitionId';
+            const isLocked = @(Model.IsLocked.ToString().ToLower());
+            const pendingImageDeletions = new Set();
+            const pendingUploads = new Map();
+
+            const winnerList = document.getElementById('winner-list');
+            const participantCard = document.getElementById('participant-card');
+            const tplWinner = document.getElementById('tpl-winner-card');
+
+            let activeCard = null;
+
+            // Initialize Offcanvas & Modal
+            const physCanvas = new bootstrap.Offcanvas(document.getElementById('physicalRewardDrawer'));
+            const certModal = new bootstrap.Modal(document.getElementById('certModal'));
+
+            // --- Reward UI Generators ---
+            function createCashUI(value) {
+                return `
+                    <div class="reward-item cash-reward d-flex align-items-center gap-3 p-3 bg-primary-subtle border border-primary-subtle rounded-3 mb-2 hover-shadow" data-type="cash">
+                        <div class="flex-grow-1">
+                            <label class="form-label small fw-bold text-primary text-uppercase mb-1">Giá trị Tiền mặt (VNĐ)</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-end-0">₫</span>
+                                <input type="number" class="form-control border-start-0 val-monetary" value="${value || ''}" placeholder="0" ${isLocked ? 'disabled' : ''} />
+                            </div>
+                        </div>
+                        ${!isLocked ? `
+                        <button class="btn btn-sm btn-outline-danger rounded-circle btn-remove-reward p-0 mt-4 border-0" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; min-width: 32px;" title="Xóa phần thưởng">
+                            <span class="material-symbols-outlined fs-5">delete</span>
+                        </button>` : ''}
+                    </div>`;
+            }
+
+            function createCertUI(templateId, templateName, thumbnailUrl) {
+                const thumb = thumbnailUrl
+                    ? `<img src="${thumbnailUrl}" alt="${templateName}" class="rounded" style="width:56px;height:40px;object-fit:cover;border:1px solid #dee2e6;" />`
+                    : `<div class="rounded d-flex align-items-center justify-content-center bg-info-subtle border border-info-subtle" style="width:56px;height:40px;"><span class="material-symbols-outlined fs-5 text-info">verified</span></div>`;
+                const displayName = templateName || 'Mẫu Chứng nhận';
+                return `
+                    <div class="reward-item cert-reward d-flex align-items-center gap-3 p-3 bg-info-subtle border border-info-subtle rounded-3 mb-2 hover-shadow" data-type="cert" data-cert-id="${templateId}" data-cert-name="${displayName}">
+                        <div class="d-flex align-items-center gap-3 flex-grow-1">
+                            ${thumb}
+                            <div>
+                                <label class="form-label small fw-bold text-info-emphasis text-uppercase mb-0">Mẫu Chứng nhận</label>
+                                <p class="mb-0 fw-semibold text-dark small val-cert-name">${displayName}</p>
+                            </div>
+                        </div>
+                        ${!isLocked ? `
+                        <button class="btn btn-sm btn-outline-danger rounded-circle btn-remove-reward p-0 border-0" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; min-width: 32px;" title="Xóa phần thưởng">
+                            <span class="material-symbols-outlined fs-5">delete</span>
+                        </button>` : ''}
+                    </div>`;
+            }
+
+            function createPhysUI(name, desc, imageId, imageUrl, value) {
+                const imageContent = imageUrl
+                    ? `<img src="${imageUrl}" alt="Reward" class="rounded" style="width: 48px; height: 48px; object-fit: cover;" />`
+                    : `<div class="bg-light p-2 rounded border text-muted d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;"><span class="material-symbols-outlined fs-5">inventory_2</span></div>`;
+                
+                const imageIdAttr = imageId ? `data-image-id="${imageId}"` : '';
+                const displayValue = value ? `₫${parseFloat(value).toLocaleString()}` : 'Chưa có mệnh giá';
+
+                return `
+                    <div class="reward-item phys-reward d-flex align-items-center justify-content-between p-3 bg-white border rounded-3 mb-2 shadow-sm hover-shadow" data-type="phys" ${imageIdAttr} data-reward-value="${value || 0}">
+                        <div class="d-flex align-items-center gap-3">
+                            ${imageContent}
+                            <div>
+                                <h6 class="mb-0 fw-bold val-phys-name text-dark">${name}</h6>
+                                <div class="d-flex align-items-center gap-2">
+                                    <small class="text-muted val-phys-desc">${desc || ''}</small>
+                                    <span class="badge bg-light text-primary border border-primary-subtle rounded-pill" style="font-size: 0.7rem;">${displayValue}</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${!isLocked ? `
+                        <button class="btn btn-sm btn-outline-danger rounded-circle btn-remove-reward p-0 border-0" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; min-width: 32px;" title="Remove Reward">
+                            <span class="material-symbols-outlined fs-5">delete</span>
+                        </button>` : ''}
+                    </div>`;
+            }
+
+            // --- Bind Card Events ---
+            function bindCardEvents(card) {
+                const addCashBtn = card.querySelector('.add-cash-btn');
+                if (addCashBtn) {
+                    addCashBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        if (!card.querySelector('.cash-reward')) {
+                            card.querySelector('.dynamic-rewards').insertAdjacentHTML('beforeend', createCashUI(''));
+                            e.target.closest('li').style.display = 'none'; // hide option
+                        }
+                    });
+                }
+
+                const addCertBtn = card.querySelector('.add-cert-btn');
+                if (addCertBtn) {
+                    addCertBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        if (!card.querySelector('.cert-reward')) {
+                            activeCard = card;
+                            certModal.show();
+                        }
+                    });
+                }
+
+                const addPhysBtn = card.querySelector('.add-phys-btn');
+                if (addPhysBtn) {
+                    addPhysBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        activeCard = card;
+                        document.getElementById('drawer-reward-name').value = '';
+                        document.getElementById('drawer-reward-desc').value = '';
+                        resetDrawerImage();
+                        physCanvas.show();
+                    });
+                }
+
+                // Delegation for remove buttons
+                card.addEventListener('click', async (e) => {
+                    const btn = e.target.closest('.btn-remove-reward');
+                    if (btn) {
+                        const item = btn.closest('.reward-item');
+                        const type = item.getAttribute('data-type');
+                        // Handle deletion if physical item has an image
+                        if (type === 'phys') {
+                            const imageId = item.getAttribute('data-image-id');
+                            if (imageId) {
+                                if (imageId.startsWith('local_')) {
+                                    pendingUploads.delete(imageId);
+                                } else {
+                                    pendingImageDeletions.add(imageId);
+                                }
+                            }
+                        }
+
+                        item.remove();
+                        // Restore option in dropdown
+                        const restoreCashBtn = card.querySelector('.add-cash-btn');
+                        if (type === 'cash' && restoreCashBtn) restoreCashBtn.closest('li').style.display = 'block';
+                        
+                        const restoreCertBtn = card.querySelector('.add-cert-btn');
+                        if (type === 'cert' && restoreCertBtn) restoreCertBtn.closest('li').style.display = 'block';
+                    }
+
+                    const removeWinnerBtn = e.target.closest('.btn-remove-winner');
+                    if (removeWinnerBtn) {
+                        card.remove();
+                        updateRanks();
+                    }
+                });
+            }
+
+            // ── Certificate Modal Logic ──
+            let certTemplatesCache = null;
+
+            async function loadCertTemplates() {
+                const loading = document.getElementById('cert-modal-loading');
+                const empty   = document.getElementById('cert-modal-empty');
+                const grid    = document.getElementById('cert-modal-grid');
+                const createLink = document.getElementById('cert-modal-create-link');
+
+                // Set 'Manage Certificates' link with competition id
+                createLink.href = `/Organizer/Certificates/Template/${competitionId}`;
+
+                loading.classList.remove('d-none');
+                empty.classList.add('d-none');
+                grid.classList.add('d-none');
+                grid.innerHTML = '';
+
+                if (certTemplatesCache) {
+                    renderCertGrid(certTemplatesCache);
+                    return;
+                }
+
+                await fetchCertTemplates();
+                if (certTemplatesCache) renderCertGrid(certTemplatesCache);
+                else { loading.classList.add('d-none'); empty.classList.remove('d-none'); }
+            }
+
+            async function fetchCertTemplates() {
+                try {
+                    const res = await fetch(`?handler=CertificateTemplates&id=${competitionId}`);
+                    if (!res.ok) throw new Error('Failed to fetch');
+                    const data = await res.json();
+                    certTemplatesCache = Array.isArray(data) ? data : [];
+                } catch (err) {
+                    console.error('Could not load certificate templates', err);
+                    certTemplatesCache = [];
+                }
+            }
+
+            function renderCertGrid(templates) {
+                const loading = document.getElementById('cert-modal-loading');
+                const empty   = document.getElementById('cert-modal-empty');
+                const grid    = document.getElementById('cert-modal-grid');
+
+                loading.classList.add('d-none');
+
+                if (!templates || templates.length === 0) {
+                    empty.classList.remove('d-none');
+                    return;
+                }
+
+                grid.innerHTML = templates.map(t => {
+                    const thumb = t.backgroundImageUrl
+                        ? `<img src="${t.backgroundImageUrl}" alt="${t.templateName}" class="w-100 rounded-3 mb-2" style="height:110px;object-fit:cover;" />`
+                        : `<div class="rounded-3 mb-2 bg-info-subtle d-flex align-items-center justify-content-center border border-info-subtle" style="height:110px;"><span class="material-symbols-outlined fs-1 text-info">verified</span></div>`;
+                    return `
+                        <div class="col-6 col-md-4">
+                            <div class="cert-picker-item card border-2 h-100 rounded-3 p-2 cursor-pointer"
+                                 data-cert-id="${t.certificateTemplateId}"
+                                 data-cert-name="${t.templateName}"
+                                 data-cert-thumb="${t.backgroundImageUrl || ''}"
+                                 role="button"
+                                 style="cursor:pointer;transition:border-color .2s,box-shadow .2s;border-color:#dee2e6;">
+                                ${thumb}
+                                <p class="mb-0 fw-semibold small text-center text-dark">${t.templateName}</p>
+                                ${t.description ? `<p class="mb-0 text-muted" style="font-size:.72rem;text-align:center;">${t.description}</p>` : ''}
+                            </div>
+                        </div>`;
+                }).join('');
+
+                // Hover effect
+                grid.querySelectorAll('.cert-picker-item').forEach(item => {
+                    item.addEventListener('mouseenter', () => { item.style.borderColor = '#0d6efd'; item.style.boxShadow = '0 0 0 3px rgba(13,110,253,.15)'; });
+                    item.addEventListener('mouseleave', () => { item.style.borderColor = '#dee2e6'; item.style.boxShadow = 'none'; });
+
+                    item.addEventListener('click', () => {
+                        if (!activeCard || activeCard.querySelector('.cert-reward')) {
+                            certModal.hide();
+                            return;
+                        }
+                        const id    = item.getAttribute('data-cert-id');
+                        const name  = item.getAttribute('data-cert-name');
+                        const thumb = item.getAttribute('data-cert-thumb');
+                        activeCard.querySelector('.dynamic-rewards').insertAdjacentHTML('beforeend', createCertUI(id, name, thumb));
+                        activeCard.querySelector('.add-cert-btn').closest('li').style.display = 'none';
+                        certModal.hide();
+                    });
+                });
+
+                grid.classList.remove('d-none');
+            }
+
+            // Load certs when modal opens
+            document.getElementById('certModal').addEventListener('show.bs.modal', () => {
+                loadCertTemplates();
+            });
+
+            // Drawer Image Upload Logic
+            const dropzone = document.getElementById('drawer-image-dropzone');
+            const fileInput = document.getElementById('drawer-image-input');
+            const previewContainer = document.getElementById('drawer-image-preview-container');
+            const placeholder = document.getElementById('drawer-image-placeholder');
+            const previewImg = document.getElementById('drawer-image-preview');
+            const spinner = document.getElementById('drawer-image-spinner');
+            const idStore = document.getElementById('drawer-reward-image-id');
+            const urlStore = document.getElementById('drawer-reward-image-url');
+            
+            function resetDrawerImage() {
+                fileInput.value = '';
+                idStore.value = '';
+                urlStore.value = '';
+                previewImg.src = '';
+                previewContainer.classList.add('d-none');
+                placeholder.classList.remove('d-none');
+            }
+
+            document.getElementById('btn-remove-drawer-image').addEventListener('click', (e) => {
+                e.stopPropagation(); // prevent triggering dropzone click
+                const imgId = idStore.value;
+                if (imgId) {
+                    if (imgId.startsWith('local_')) {
+                        pendingUploads.delete(imgId);
+                        URL.revokeObjectURL(urlStore.value);
+                    } else {
+                        pendingImageDeletions.add(imgId);
+                    }
+                }
+                resetDrawerImage();
+                spinner.classList.add('d-none');
+            });
+
+            dropzone.addEventListener('click', () => {
+                if (!previewContainer.classList.contains('d-none')) return; // if already has image
+                fileInput.click();
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+        const extension = file.name.split('.').pop();
+        const localId = 'local_' + Date.now() + Math.random().toString(36).substr(2, 5) + '.' + extension;
+        const objUrl = URL.createObjectURL(file);
+                
+                idStore.value = localId;
+                urlStore.value = objUrl;
+                previewImg.src = objUrl;
+                
+                pendingUploads.set(localId, file);
+                
+                placeholder.classList.add('d-none');
+                previewContainer.classList.remove('d-none');
+                fileInput.value = '';
+            });
+
+            document.getElementById('btn-confirm-physical').addEventListener('click', () => {
+                if (activeCard) {
+                    if (activeCard.querySelectorAll('.phys-reward').length >= 5) {
+                        window.showGlobalError("Bạn chỉ có thể thêm tối đa 5 phần thưởng hiện vật cho mỗi giải thưởng.");
+                        return;
+                    }
+                    
+                    const name = document.getElementById('drawer-reward-name').value || 'Physical Item';
+                    const value = document.getElementById('drawer-reward-value').value;
+                    const desc = document.getElementById('drawer-reward-desc').value;
+                    const imageId = document.getElementById('drawer-reward-image-id').value;
+                    const imageUrl = document.getElementById('drawer-reward-image-url').value;
+                    
+                    activeCard.querySelector('.dynamic-rewards').insertAdjacentHTML('beforeend', createPhysUI(name, desc, imageId, imageUrl, value));
+                }
+                physCanvas.hide();
+                resetDrawerImage();
+                document.getElementById('drawer-reward-value').value = '';
+            });
+
+            // Update Winner Ranks
+            function updateRanks() {
+                const cards = winnerList.querySelectorAll('.winner-card');
+                cards.forEach((card, i) => {
+                    const rank = i + 1;
+                    card.querySelector('.rank-badge').textContent = rank;
+                    card.querySelector('.prize-title').textContent = `Giải thưởng Top ${rank}`;
+                    card.querySelector('.prize-rank-from').value = rank;
+                    card.querySelector('.prize-rank-to').value = rank;
+                });
+            }
+
+            // Add Winner Card
+            document.getElementById('btn-add-winner').addEventListener('click', () => {
+                if (winnerList.querySelectorAll('.winner-card').length >= 10) {
+                    window.showGlobalError("Tối đa 10 Giải thưởng người Thắng cuộc được phép cho mỗi cuộc thi.");
+                    return;
+                }
+                const clone = tplWinner.content.cloneNode(true);
+                const card = clone.querySelector('.winner-card');
+                winnerList.appendChild(card);
+                bindCardEvents(card);
+                updateRanks();
+            });
+
+            // --- Load Initial Data ---
+            bindCardEvents(participantCard);
+
+            // Pre-fetch cert templates, then populate existing prizes
+            (async () => {
+                if (initialPrizes && initialPrizes.length > 0 &&
+                    initialPrizes.some(p => p.CertificateTemplateId)) {
+                    await fetchCertTemplates();
+                }
+
+                if (initialPrizes && initialPrizes.length > 0) {
+                    const partPrize = initialPrizes.find(p => p.RankFrom === null);
+                    const winPrizes = initialPrizes.filter(p => p.RankFrom !== null).sort((a,b) => a.RankFrom - b.RankFrom);
+
+                    function populateCard(card, prize) {
+                        card.querySelector('.prize-id').value = prize.PrizeId;
+                        card.querySelector('.prize-name').value = prize.PrizeName;
+                        card.querySelector('.prize-desc').value = prize.PrizeDescription || '';
+
+                        if (prize.RankFrom) card.querySelector('.prize-rank-from').value = prize.RankFrom;
+                        if (prize.RankTo) card.querySelector('.prize-rank-to').value = prize.RankTo;
+
+                        const dr = card.querySelector('.dynamic-rewards');
+                        if (prize.MonetaryValue) {
+                            dr.insertAdjacentHTML('beforeend', createCashUI(prize.MonetaryValue));
+                            const addCashBtn = card.querySelector('.add-cash-btn');
+                            if (addCashBtn) addCashBtn.closest('li').style.display = 'none';
+                        }
+                        if (prize.CertificateTemplateId) {
+                            const cached = certTemplatesCache && certTemplatesCache.find(t => t.certificateTemplateId === prize.CertificateTemplateId);
+                            const certName  = cached ? cached.templateName : 'Certificate Template';
+                            const certThumb = cached ? (cached.backgroundImageUrl || '') : '';
+                            dr.insertAdjacentHTML('beforeend', createCertUI(prize.CertificateTemplateId, certName, certThumb));
+                            const addCertBtn = card.querySelector('.add-cert-btn');
+                            if (addCertBtn) addCertBtn.closest('li').style.display = 'none';
+                        }
+                        if (prize.Rewards && prize.Rewards.length > 0) {
+                            prize.Rewards.forEach(r => {
+                                dr.insertAdjacentHTML('beforeend', createPhysUI(r.RewardName, r.Description, r.ImageId, r.ImageUrl, r.Value));
+                            });
+                        }
+                    }
+
+                    if (partPrize) populateCard(participantCard, partPrize);
+
+                    winPrizes.forEach(wp => {
+                        const clone = tplWinner.content.cloneNode(true);
+                        const card = clone.querySelector('.winner-card');
+                        winnerList.appendChild(card);
+                        bindCardEvents(card);
+                        populateCard(card, wp);
+                    });
+                    updateRanks();
+                }
+            })();
+
+            // --- Save Data ---
+            document.getElementById('btn-save-prizes').addEventListener('click', async (e) => {
+                const btn = e.target;
+                
+                // --- Validation ---
+                function validateCard(card, label) {
+                    const name = card.querySelector('.prize-name').value.trim();
+                    const desc = card.querySelector('.prize-desc').value.trim();
+                    const rFrom = card.querySelector('.prize-rank-from').value;
+                    const hasRewards = card.querySelectorAll('.reward-item').length > 0;
+
+                    // Nếu là giải thưởng người tham gia (rFrom rỗng) và tất cả đều trống -> Hợp lệ (sẽ bỏ qua khi lưu)
+                    if (!rFrom && !name && !desc && !hasRewards) {
+                        return null;
+                    }
+
+                    if (!name) return `${label}: Tên Giải thưởng là bắt buộc.`;
+                    if (name.length > 200) return `${label}: Tên Giải thưởng phải dưới 200 ký tự.`;
+                    if (desc.length > 1000) return `${label}: Mô tả phải dưới 1000 ký tự.`;
+
+                    const physRewards = card.querySelectorAll('.phys-reward');
+                    if (physRewards.length > 5) return `${label}: Tối đa cho phép 5 phần thưởng hiện vật.`;
+
+                    return null;
+                }
+
+                let errors = [];
+                const partErr = validateCard(participantCard, "Participant Prize");
+                if (partErr) errors.push(partErr);
+
+                winnerList.querySelectorAll('.winner-card').forEach((card, i) => {
+                    const err = validateCard(card, `Winner Prize Top ${i+1}`);
+                    if (err) errors.push(err);
+                });
+
+                if (errors.length > 0) {
+                    window.showGlobalError("Lỗi Xác thực:\n" + errors.join("\n"));
+                    return;
+                }
+
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+
+                // --- Upload pending images in a single BATCH ---
+                if (pendingUploads.size > 0) {
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang tải ảnh...';
+                    try {
+                        const formData = new FormData();
+                        for (const [lId, file] of pendingUploads.entries()) {
+                            // Pass the local ID properly through the filename argument
+                            formData.append('images', file, lId);
+                        }
+                        
+                        const res = await fetch(`?handler=BatchUploadRewardImages&id=${competitionId}`, {
+                            method: 'POST',
+                            body: formData,
+                            headers: {
+                                'RequestVerificationToken': document.getElementById('antiForgeryToken').value
+                            }
+                        });
+                        
+                        if (!res.ok) throw new Error("Batch image upload failed");
+                        
+                        const returnedMediaObjects = await res.json();
+                        
+                        // Patch the local IDs in the DOM using OriginalFileName
+                        for (const mediaObj of returnedMediaObjects) {
+                            const originalId = mediaObj.originalFileName; // Passed in via API
+                            if (originalId) {
+                                const domelements = document.querySelectorAll(`[data-image-id="${originalId}"]`);
+                                domelements.forEach(el => {
+                                    el.setAttribute('data-image-id', mediaObj.mediaId);
+                                });
+                            }
+                        }
+                        
+                        // Clear successful uploads
+                        pendingUploads.clear();
+                    } catch (err) {
+                        window.showGlobalError("Failed to upload new reward images. Save aborted.");
+                        btn.disabled = false;
+                        btn.innerHTML = 'Save Prize Configuration';
+                        return; // Stop the save process entirely
+                    }
+                }
+                
+                // Return button to "Saving JSON..." state
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+
+                function extractCardData(card) {
+                    const idVal = card.querySelector('.prize-id').value;
+                    const rFrom = card.querySelector('.prize-rank-from').value;
+                    const rTo = card.querySelector('.prize-rank-to').value;
+
+                    const data = {
+                        PrizeId: idVal ? idVal : null,
+                        PrizeName: card.querySelector('.prize-name').value,
+                        PrizeDescription: card.querySelector('.prize-desc').value,
+                        RankFrom: rFrom ? parseInt(rFrom) : null,
+                        RankTo: rTo ? parseInt(rTo) : null,
+                        Rewards: []
+                    };
+
+                    const cash = card.querySelector('.cash-reward .val-monetary');
+                    if (cash && cash.value) data.MonetaryValue = parseFloat(cash.value);
+
+                    const certEl = card.querySelector('.cert-reward');
+                    if (certEl) data.CertificateTemplateId = certEl.getAttribute('data-cert-id'); // GUID string
+
+                    const phys = card.querySelectorAll('.phys-reward');
+                    phys.forEach(p => {
+                        const rId = p.getAttribute('data-image-id');
+                        const rVal = p.getAttribute('data-reward-value');
+                        data.Rewards.push({
+                            RewardName: p.querySelector('.val-phys-name').innerText,
+                            Description: p.querySelector('.val-phys-desc').innerText,
+                            ImageId: rId ? rId : null,
+                            Value: rVal ? parseFloat(rVal) : 0
+                        });
+                    });
+
+                    return data;
+                }
+
+                const payload = {
+                    Prizes: []
+                };
+
+                // Add participant card
+                const partData = extractCardData(participantCard);
+                // Chỉ gửi nếu không trống
+                const isPartEmpty = !partData.PrizeName && !partData.PrizeDescription && !partData.MonetaryValue && !partData.CertificateTemplateId && partData.Rewards.length === 0;
+                
+                if (!isPartEmpty) {
+                    partData.RankFrom = null; partData.RankTo = null; // Enforce null
+                    payload.Prizes.push(partData);
+                }
+
+                // Add winner cards
+                const winnerCards = winnerList.querySelectorAll('.winner-card');
+                winnerCards.forEach(card => {
+                    const data = extractCardData(card);
+                    payload.Prizes.push(data);
+                });
+
+                try {
+                    const res = await fetch(`?handler=SavePrizes`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': document.getElementById('antiForgeryToken').value
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.success) {
+                            for (const imgId of pendingImageDeletions) {
+                                try {
+                                    await fetch(`?handler=DeleteRewardImage&id=${competitionId}`, {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'RequestVerificationToken': document.getElementById('antiForgeryToken').value
+                                        },
+                                        body: JSON.stringify({ MediaId: imgId })
+                                    });
+                                } catch(e) { console.error("Could not delete image on save", e); }
+                            }
+
+                            window.location.reload();
+                        } else {
+                            window.showGlobalError('Lỗi khi lưu giải thưởng: ' + (data.message || 'Lỗi không xác định'));
+                            btn.disabled = false;
+                            btn.innerHTML = 'Lưu Cấu hình Giải thưởng';
+                        }
+                    } else {
+                        const err = await res.json();
+                        window.showGlobalError('Lỗi hệ thống khi lưu giải thưởng: ' + (err.message || 'Lỗi không xác định'));
+                        btn.disabled = false;
+                        btn.innerHTML = 'Lưu Cấu hình Giải thưởng';
+                    }
+                } catch (err) {
+                    window.showGlobalError('Lỗi mạng khi lưu giải thưởng.');
+                    btn.disabled = false;
+                    btn.innerHTML = 'Lưu Cấu hình Giải thưởng';
+                }
+            });
+        });
+    </script>
+}

@@ -1,0 +1,219 @@
+@page "/V2/Organizer/Dashboard"
+@model licos_fe.Pages.V2.Organizer.DashboardModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Bảng điều khiển Organizer";
+    ViewData["RoleBadge"] = "ORGANIZER";
+    ViewData["ActivePage"] = "OrganizerDashboard";
+
+    var timeZoneLabel = licos_fe.Auth.UserTimeZoneHelper.FormatTimeZoneLabel(Model.UserTimeZoneId);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-organizer-dashboard.css" asp-append-version="true" />
+}
+
+<div class="v2-org-dashboard-shell">
+    @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+    {
+        <div class="alert alert-success">@Model.FlashSuccess</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+    {
+        <div class="alert alert-warning">@Model.FlashError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    <div class="v2-org-dashboard-header mb-2">
+        <div>
+            <h2 class="fw-bold mb-1">Tổng quan</h2>
+            <p class="text-muted mb-0">Chào mừng quay lại. Đây là tổng quan các cuộc thi bạn đang phụ trách.</p>
+        </div>
+        <a asp-page="/V2/Competitions/Create" class="btn btn-primary fw-semibold shadow-sm">
+            <i class="bi bi-plus-lg me-1"></i> Cuộc thi mới
+        </a>
+    </div>
+    <div class="small text-muted mb-4">Múi giờ hiển thị: <strong>@timeZoneLabel</strong></div>
+
+    <div class="row g-3 mb-5">
+        <div class="col-md-6 col-xl-3">
+            <div class="card v2-org-stat-card border-start-primary h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="v2-org-stat-label">Tổng cuộc thi</div>
+                            <div class="v2-org-stat-value">@Model.Dashboard.Summary.TotalCompetitions</div>
+                        </div>
+                        <div class="v2-org-stat-icon text-primary bg-primary-subtle">
+                            <i class="bi bi-trophy"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card v2-org-stat-card border-start-success h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="v2-org-stat-label">Người tham gia</div>
+                            <div class="v2-org-stat-value">@Model.Dashboard.Summary.ActiveParticipants</div>
+                        </div>
+                        <div class="v2-org-stat-icon text-success bg-success-subtle">
+                            <i class="bi bi-people"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card v2-org-stat-card border-start-warning h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="v2-org-stat-label">Bài nộp chờ</div>
+                            <div class="v2-org-stat-value">@Model.Dashboard.Summary.PendingSubmissions</div>
+                        </div>
+                        <div class="v2-org-stat-icon text-warning-emphasis bg-warning-subtle">
+                            <i class="bi bi-file-earmark-text"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card v2-org-stat-card border-start-danger h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="v2-org-stat-label">Tin nhắn chưa đọc</div>
+                            <div class="v2-org-stat-value">@Model.Dashboard.Summary.UnreadMessages</div>
+                        </div>
+                        <div class="v2-org-stat-icon text-danger bg-danger-subtle">
+                            <i class="bi bi-envelope"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+        <h4 class="fw-bold mb-0">Cuộc thi đang hoạt động</h4>
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                Bộ lọc: @Model.ResolveFilterLabel()
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item @(Model.IsFilter("all") ? "active" : string.Empty)" asp-page="/V2/Organizer/Dashboard" asp-route-filter="all">Tất cả</a></li>
+                <li><a class="dropdown-item @(Model.IsFilter("draft") ? "active" : string.Empty)" asp-page="/V2/Organizer/Dashboard" asp-route-filter="draft">Nháp</a></li>
+                <li><a class="dropdown-item @(Model.IsFilter("ongoing") ? "active" : string.Empty)" asp-page="/V2/Organizer/Dashboard" asp-route-filter="ongoing">Đang diễn ra</a></li>
+                <li><a class="dropdown-item @(Model.IsFilter("completed") ? "active" : string.Empty)" asp-page="/V2/Organizer/Dashboard" asp-route-filter="completed">Hoàn thành</a></li>
+            </ul>
+        </div>
+    </div>
+
+    @if (Model.FilteredCompetitions.Count == 0)
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="card-body py-5 text-center text-muted">
+                Không có cuộc thi nào phù hợp với bộ lọc hiện tại.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var competition in Model.FilteredCompetitions)
+            {
+                <div class="col-xl-4 col-md-6">
+                    <div class="card v2-org-competition-card h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span class="@Model.ResolveGroupBadgeClass(competition)">@Model.ResolveGroupLabel(competition)</span>
+                                    <span class="@Model.ResolveRoleBadgeClass(competition)">@Model.ResolveRoleBadgeLabel(competition)</span>
+                                </div>
+                                <span class="small text-muted">@CompetitionLocalizationHelper.TranslateStatus(competition.StatusCode)</span>
+                            </div>
+                            <h5 class="fw-bold mb-1">@competition.Title</h5>
+                            <p class="text-muted small mb-2">Mã cuộc thi: @competition.CompetitionCode</p>
+
+                            <div class="v2-org-timeline-meta small text-muted mb-3">
+                                <div><i class="bi bi-calendar-event me-1"></i>Đăng ký: @TimeZoneDateTimeHelper.Format(competition.RegistrationOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(competition.RegistrationCloseAt, Model.UserTimeZoneId)</div>
+                                <div><i class="bi bi-upload me-1"></i>Nộp bài: @TimeZoneDateTimeHelper.Format(competition.SubmissionOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(competition.SubmissionCloseAt, Model.UserTimeZoneId)</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small text-muted mb-1">
+                                    <span>Tiến độ thời gian</span>
+                                    <span>@competition.TimelineProgressPct%</span>
+                                </div>
+                                <div class="progress v2-org-progress-slim">
+                                    <div class="progress-bar @(string.Equals(competition.Group, "draft", StringComparison.OrdinalIgnoreCase) ? "bg-warning" : "bg-primary")"
+                                         role="progressbar"
+                                         style="width: @competition.TimelineProgressPct%"
+                                         aria-valuenow="@competition.TimelineProgressPct"
+                                         aria-valuemin="0"
+                                         aria-valuemax="100">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="v2-org-metric-grid">
+                                <div>
+                                    <div class="v2-org-metric-value">@competition.ParticipantCount</div>
+                                    <div class="v2-org-metric-label">Thí sinh</div>
+                                </div>
+                                <div>
+                                    <div class="v2-org-metric-value">@competition.TeamCount</div>
+                                    <div class="v2-org-metric-label">Nhóm</div>
+                                </div>
+                                <div>
+                                    <div class="v2-org-metric-value">@competition.SubmissionCount</div>
+                                    <div class="v2-org-metric-label">Bài nộp</div>
+                                </div>
+                                <div>
+                                    <div class="v2-org-metric-value text-danger">@competition.UnreadChatCount</div>
+                                    <div class="v2-org-metric-label">Tin nhắn</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-white border-0 px-4 pb-4 pt-0">
+                            @{
+                                var actionEnabled = Model.IsActionEnabled(competition);
+                                var actionHint = Model.ResolveActionHint(competition);
+                                var actionLabel = Model.ResolveActionLabel(competition);
+                                var actionLink = Model.ResolveActionLink(competition);
+                            }
+
+                            @if (actionEnabled)
+                            {
+                                <a href="@actionLink"
+                                   class="btn @(string.Equals(competition.Group, "draft", StringComparison.OrdinalIgnoreCase) ? "btn-primary" : "btn-outline-primary") w-100 rounded-pill">
+                                    @actionLabel
+                                </a>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline-secondary w-100 rounded-pill" disabled>
+                                    @actionLabel
+                                </button>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(actionHint))
+                            {
+                                <div class="text-muted small mt-2">@actionHint</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

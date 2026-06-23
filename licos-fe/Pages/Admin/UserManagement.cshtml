@@ -1,0 +1,531 @@
+@page
+@model licos_fe.Pages.Admin.UserManagementModel
+@{
+    ViewData["Title"] = "Quản lý Người dùng";
+}
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<div class="min-h-screen bg-gray-50 text-gray-800 p-4 sm:p-6 lg:p-8 font-sans">
+    <div class="max-w-7xl mx-auto space-y-6">
+
+        <!-- HEADER -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">Quản lý Người dùng</h1>
+                <p class="text-sm text-gray-500">Quản lý tài khoản, vai trò và trạng thái của tất cả người dùng trong hệ thống.</p>
+            </div>
+            <a href="/Admin/UserManagement" title="Xóa toàn bộ bộ lọc" class="bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm flex items-center gap-2 hover:bg-indigo-50 transition-colors cursor-pointer group">
+                <svg class="w-5 h-5 text-indigo-500 group-hover:scale-110 transition-transform" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /></svg>
+                <span class="font-semibold text-gray-700">Tổng: @Model.TotalCount Users</span>
+            </a>
+        </div>
+
+        <!-- TOAST NOTIFICATION -->
+        <div id="toast" class="hidden fixed top-6 right-6 z-[100] px-5 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all transform translate-x-full opacity-0" style="min-width:280px;">
+            <div class="flex items-center gap-2">
+                <svg id="toastIconSuccess" class="hidden w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                <svg id="toastIconError" class="hidden w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" /></svg>
+                <span id="toastMessage"></span>
+            </div>
+        </div>
+
+        <!-- BỘ LỌC (FILTERS) -->
+        <form method="get" id="filterForm" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- Search -->
+                <div class="relative col-span-1">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Tìm kiếm</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                        </div>
+                        <input type="text" name="search" value="@Model.Search" placeholder="Tên hoặc Email..." class="pl-10 w-full rounded-lg border border-gray-300 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" id="filterSearch" />
+                    </div>
+                </div>
+
+                <!-- Date Range -->
+                <div class="col-span-1 sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Khoảng thời gian tạo (Created At)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="date" name="dateFrom" value="@Model.DateFrom" class="w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" id="filterStartDate" title="Từ ngày" />
+                        <span class="text-gray-400 font-medium">-</span>
+                        <input type="date" name="dateTo" value="@Model.DateTo" class="w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" id="filterEndDate" title="Đến ngày" />
+                    </div>
+                </div>
+
+                <!-- Role -->
+                <div class="col-span-1">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Vai trò (Role)</label>
+                    <select name="role" id="filterRole" class="w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all bg-white">
+                        <option value="">Tất cả</option>
+                        <option value="ADMIN">ADMIN</option>
+                        <option value="ORGANIZER">ORGANIZER</option>
+                        <option value="MENTOR">MENTOR</option>
+                        <option value="MEMBER">MEMBER</option>
+                    </select>
+                </div>
+
+                <!-- Status -->
+                <div class="col-span-1">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Trạng thái (Status)</label>
+                    <select name="status" id="filterStatus" class="w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all bg-white">
+                        <option value="">Tất cả</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="REJECTED">REJECTED</option>
+                        <option value="PROHIBITED">PROHIBITED</option>
+                    </select>
+                </div>
+            </div>
+            <!-- Hidden: reset page to 1 on filter change -->
+            <input type="hidden" name="currentPage" value="1" id="hiddenPage" />
+        </form>
+
+        <!-- BẢNG DỮ LIỆU -->
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-6 py-4 font-semibold">#</th>
+                            <th class="px-6 py-4 font-semibold">Người dùng</th>
+                            <th class="px-6 py-4 font-semibold">Vai trò</th>
+                            <th class="px-6 py-4 font-semibold">Trạng thái</th>
+                            <th class="px-6 py-4 font-semibold">Ngày tạo</th>
+                            <th class="px-6 py-4 font-semibold text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.AllUsers?.Count > 0)
+                        {
+                            var idx = (Model.CurrentPage - 1) * Model.PageSize + 1;
+                            @foreach (var u in Model.AllUsers)
+                            {
+                                <tr class="bg-white border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                    <td class="px-6 py-4 font-medium text-gray-900">@(idx++)</td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex flex-col">
+                                            <span class="font-semibold text-gray-900">@(u.FullName ?? "—")</span>
+                                            <span class="text-gray-500">@u.Email</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex flex-wrap gap-1">
+                                            @if (u.Roles?.Count > 0)
+                                            {
+                                                @foreach (var role in u.Roles)
+                                                {
+                                                    var roleColor = role switch
+                                                    {
+                                                        "ADMIN" => "bg-purple-100 text-purple-700 border-purple-200",
+                                                        "ORGANIZER" => "bg-blue-100 text-blue-700 border-blue-200",
+                                                        "MENTOR" => "bg-orange-100 text-orange-700 border-orange-200",
+                                                        _ => "bg-gray-100 text-gray-700 border-gray-200"
+                                                    };
+                                                    <span class="px-2 py-1 text-[10px] font-bold rounded-md border @roleColor">@role</span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="text-gray-400">—</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        @{
+                                            var statusColor = u.Status switch
+                                            {
+                                                "ACTIVE" => "bg-green-100 text-green-700 border-green-200",
+                                                "PENDING" => "bg-yellow-100 text-yellow-700 border-yellow-200",
+                                                "REJECTED" => "bg-gray-100 text-gray-700 border-gray-200",
+                                                "PROHIBITED" => "bg-red-100 text-red-700 border-red-200",
+                                                _ => "bg-gray-100 text-gray-700 border-gray-200"
+                                            };
+                                        }
+                                        <span class="px-2.5 py-1 text-xs font-semibold rounded-full border @statusColor">@u.Status</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center gap-1.5 text-gray-600">
+                                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                                            @u.CreatedAt?.ToString("yyyy-MM-dd HH:mm")
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 text-center">
+                                        <button onclick="openEditModal('@u.UserId', '@System.Web.HttpUtility.JavaScriptStringEncode(u.FullName ?? "")', '@System.Web.HttpUtility.JavaScriptStringEncode(u.Email)', '@u.Status', '@string.Join(",", u.Roles ?? new List<string>())')"
+                                                class="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors inline-flex items-center justify-center" title="Chỉnh sửa">
+                                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                    Không tìm thấy người dùng nào phù hợp với bộ lọc.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PHÂN TRANG -->
+            <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                @{
+                    var startItem = Model.AllUsers?.Count > 0 ? (Model.CurrentPage - 1) * Model.PageSize + 1 : 0;
+                    var endItem = Model.AllUsers?.Count > 0 ? startItem + Model.AllUsers.Count - 1 : 0;
+                }
+                <span class="text-sm text-gray-600">
+                    Hiển thị <span class="font-semibold text-gray-900">@startItem</span> - <span class="font-semibold text-gray-900">@endItem</span> trong số <span class="font-semibold text-gray-900">@Model.TotalCount</span> kết quả
+                </span>
+
+                <div class="flex items-center gap-2">
+                    @if (Model.TotalPages > 1)
+                    {
+                        <!-- Previous -->
+                        @if (Model.CurrentPage > 1)
+                        {
+                            <a href="/Admin/UserManagement?@Model.BuildQueryString(Model.CurrentPage - 1)"
+                               class="p-1 rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50 transition-all">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="p-1 rounded-md border border-gray-300 bg-white text-gray-300 cursor-not-allowed opacity-50">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                            </span>
+                        }
+
+                        <div class="flex items-center gap-1">
+                            @for (int p = 1; p <= Model.TotalPages; p++)
+                            {
+                                @if (Model.TotalPages > 7)
+                                {
+                                    // Show: 1 ... (current-1) current (current+1) ... last
+                                    if (p == 1 || p == Model.TotalPages || Math.Abs(Model.CurrentPage - p) <= 1)
+                                    {
+                                        var isActive = p == Model.CurrentPage;
+                                        var btnClass = isActive
+                                            ? "bg-indigo-600 text-white border-indigo-600"
+                                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50";
+                                        <a href="/Admin/UserManagement?@Model.BuildQueryString(p)"
+                                           class="w-8 h-8 flex items-center justify-center rounded-md text-sm font-medium border transition-all @btnClass">@p</a>
+                                    }
+                                    else if (p == 2 || p == Model.TotalPages - 1)
+                                    {
+                                        <span class="px-1 text-gray-400">...</span>
+                                    }
+                                }
+                                else
+                                {
+                                    var isActive = p == Model.CurrentPage;
+                                    var btnClass = isActive
+                                        ? "bg-indigo-600 text-white border-indigo-600"
+                                        : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50";
+                                    <a href="/Admin/UserManagement?@Model.BuildQueryString(p)"
+                                       class="w-8 h-8 flex items-center justify-center rounded-md text-sm font-medium border transition-all @btnClass">@p</a>
+                                }
+                            }
+                        </div>
+
+                        <!-- Next -->
+                        @if (Model.CurrentPage < Model.TotalPages)
+                        {
+                            <a href="/Admin/UserManagement?@Model.BuildQueryString(Model.CurrentPage + 1)"
+                               class="p-1 rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-gray-50 transition-all">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="p-1 rounded-md border border-gray-300 bg-white text-gray-300 cursor-not-allowed opacity-50">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                            </span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- POPUP CHỈNH SỬA (MODAL) -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform transition-all">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-900">Chỉnh sửa Tài khoản</h3>
+                <button onclick="closeEditModal()" class="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-5">
+                <!-- User Info Readonly -->
+                <div class="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <p class="text-sm font-semibold text-gray-900" id="modalUserName">Tên User</p>
+                    <p class="text-sm text-gray-500" id="modalUserEmail">email@example.com</p>
+                </div>
+
+                <input type="hidden" id="modalUserId" />
+
+                <!-- Roles Selection -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Vai trò (Roles)</label>
+                    <div class="grid grid-cols-2 gap-2" id="modalRolesContainer">
+                    </div>
+                    <div id="roleWarning" class="hidden mt-2 flex items-center gap-1.5 text-xs text-red-600 animate-pulse">
+                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
+                        Tài khoản phải có ít nhất 1 vai trò!
+                    </div>
+                </div>
+
+                <!-- Status Selection -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Trạng thái (Status)</label>
+                    <select id="modalStatus" class="w-full rounded-lg border border-gray-300 py-2.5 px-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all bg-white">
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="REJECTED">REJECTED</option>
+                        <option value="PROHIBITED">PROHIBITED</option>
+                    </select>
+                    <div id="selfStatusWarning" class="hidden mt-2 flex items-center gap-1.5 text-xs text-amber-600">
+                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
+                        Bạn không thể thay đổi trạng thái của chính mình.
+                    </div>
+                </div>
+
+                @Html.AntiForgeryToken()
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+                <button onclick="closeEditModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    Hủy
+                </button>
+                <button onclick="saveChanges()" id="btnSave" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2">
+                    <svg id="btnSaveSpinner" class="hidden w-4 h-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    Lưu thay đổi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- CONFIG ---
+    const CURRENT_USER_ID = '@Model.CurrentUserId';
+    const PAGE_URL = '/Admin/UserManagement';
+
+    // --- TOAST ---
+    function showToast(message, type = 'success') {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toastMessage');
+        const iconSuccess = document.getElementById('toastIconSuccess');
+        const iconError = document.getElementById('toastIconError');
+
+        msgEl.textContent = message;
+        toast.className = toast.className.replace(/bg-\w+-\d+/g, '');
+
+        if (type === 'success') {
+            toast.classList.add('bg-green-600');
+            iconSuccess.classList.remove('hidden');
+            iconError.classList.add('hidden');
+        } else {
+            toast.classList.add('bg-red-600');
+            iconSuccess.classList.add('hidden');
+            iconError.classList.remove('hidden');
+        }
+
+        toast.classList.remove('hidden', 'translate-x-full', 'opacity-0');
+        toast.classList.add('translate-x-0', 'opacity-100');
+
+        setTimeout(() => {
+            toast.classList.add('translate-x-full', 'opacity-0');
+            toast.classList.remove('translate-x-0', 'opacity-100');
+            setTimeout(() => toast.classList.add('hidden'), 300);
+        }, 3500);
+    }
+
+    // --- AUTO-SUBMIT FILTERS ---
+    let searchTimeout;
+    const filterForm = document.getElementById('filterForm');
+
+    document.getElementById('filterSearch').addEventListener('input', function () {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => filterForm.submit(), 500);
+    });
+
+    document.getElementById('filterStartDate').addEventListener('change', () => filterForm.submit());
+    document.getElementById('filterEndDate').addEventListener('change', () => filterForm.submit());
+    document.getElementById('filterRole').addEventListener('change', () => filterForm.submit());
+    document.getElementById('filterStatus').addEventListener('change', () => filterForm.submit());
+
+    // --- MODAL STATE ---
+    const ALL_ROLES = ['ADMIN', 'ORGANIZER', 'MENTOR', 'MEMBER'];
+    let editFormRoles = [];
+    let originalStatus = '';
+
+    function openEditModal(userId, name, email, status, rolesStr) {
+        document.getElementById('modalUserId').value = userId;
+        document.getElementById('modalUserName').innerText = name || '—';
+        document.getElementById('modalUserEmail').innerText = email;
+        document.getElementById('modalStatus').value = status;
+        originalStatus = status;
+
+        editFormRoles = rolesStr ? rolesStr.split(',').filter(r => r.trim()) : [];
+        document.getElementById('roleWarning').classList.add('hidden');
+
+        // Disable status editing if editing self
+        const statusSelect = document.getElementById('modalStatus');
+        const selfWarning = document.getElementById('selfStatusWarning');
+        if (userId === CURRENT_USER_ID) {
+            statusSelect.disabled = true;
+            statusSelect.classList.add('opacity-50', 'cursor-not-allowed');
+            if (selfWarning) selfWarning.classList.remove('hidden');
+        } else {
+            statusSelect.disabled = false;
+            statusSelect.classList.remove('opacity-50', 'cursor-not-allowed');
+            if (selfWarning) selfWarning.classList.add('hidden');
+        }
+
+        renderModalRoles();
+        document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+        document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function renderModalRoles() {
+        const container = document.getElementById('modalRolesContainer');
+        container.innerHTML = '';
+
+        ALL_ROLES.forEach(role => {
+            const isSelected = editFormRoles.includes(role);
+            const isLastRole = isSelected && editFormRoles.length === 1;
+
+            const btnClass = isSelected
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300';
+            const opacityClass = isLastRole ? 'opacity-70 cursor-not-allowed' : '';
+            const checkIcon = isSelected ? `<svg class="w-4 h-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>` : '';
+
+            container.innerHTML += `
+                <button type="button" onclick="toggleRole('${role}')" class="flex items-center justify-between px-3 py-2 border rounded-lg text-sm font-medium transition-all ${btnClass} ${opacityClass}">
+                    ${role}
+                    ${checkIcon}
+                </button>
+            `;
+        });
+    }
+
+    function toggleRole(role) {
+        const hasRole = editFormRoles.includes(role);
+        const warningEl = document.getElementById('roleWarning');
+
+        if (hasRole) {
+            if (editFormRoles.length === 1) {
+                warningEl.classList.remove('hidden');
+                setTimeout(() => warningEl.classList.add('hidden'), 3000);
+                return;
+            }
+            editFormRoles = editFormRoles.filter(r => r !== role);
+        } else {
+            editFormRoles.push(role);
+        }
+
+        warningEl.classList.add('hidden');
+        renderModalRoles();
+    }
+
+    async function saveChanges() {
+        const userId = document.getElementById('modalUserId').value;
+        const newStatus = document.getElementById('modalStatus').value;
+        const btnSave = document.getElementById('btnSave');
+        const spinner = document.getElementById('btnSaveSpinner');
+
+        if (editFormRoles.length === 0) {
+            showToast('Tài khoản phải có ít nhất 1 vai trò!', 'error');
+            return;
+        }
+
+        // Show loading
+        btnSave.disabled = true;
+        spinner.classList.remove('hidden');
+
+        try {
+            // 1. Update roles via PageModel handler
+            const rolesFormData = new URLSearchParams();
+            rolesFormData.append('userId', userId);
+            rolesFormData.append('roles', editFormRoles.join(','));
+
+            const rolesRes = await fetch(`${PAGE_URL}?handler=SetRoles`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                },
+                body: rolesFormData.toString()
+            });
+
+            const rolesData = await rolesRes.json().catch(() => ({}));
+            if (!rolesData.success) {
+                throw new Error(rolesData.message || 'Cập nhật roles thất bại');
+            }
+
+            // 2. Update status (only if changed and not editing self)
+            if (newStatus !== originalStatus && userId !== CURRENT_USER_ID) {
+                const statusFormData = new URLSearchParams();
+                statusFormData.append('userId', userId);
+                statusFormData.append('newStatus', newStatus);
+
+                const statusRes = await fetch(`${PAGE_URL}?handler=SetStatus`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                    },
+                    body: statusFormData.toString()
+                });
+
+                const statusData = await statusRes.json().catch(() => ({}));
+                if (!statusData.success) {
+                    throw new Error(statusData.message || 'Cập nhật status thất bại');
+                }
+            }
+
+            showToast('Cập nhật thành công!', 'success');
+            closeEditModal();
+
+            // Reload page after short delay to reflect changes
+            setTimeout(() => window.location.reload(), 800);
+
+        } catch (error) {
+            showToast(error.message, 'error');
+        } finally {
+            btnSave.disabled = false;
+            spinner.classList.add('hidden');
+        }
+    }
+
+    // Close modal on backdrop click & Escape
+    document.getElementById('editModal').addEventListener('click', function (e) {
+        if (e.target === this) closeEditModal();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeEditModal();
+    });
+
+    // Set dropdown selected values from server model
+    (function() {
+        var roleVal = '@(Model.Role ?? "")';
+        var statusVal = '@(Model.Status ?? "")';
+        if (roleVal) document.getElementById('filterRole').value = roleVal;
+        if (statusVal) document.getElementById('filterStatus').value = statusVal;
+    })();
+</script>

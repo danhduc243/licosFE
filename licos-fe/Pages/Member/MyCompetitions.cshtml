@@ -1,0 +1,803 @@
+@page
+@model licos_fe.Pages.Organizer.Submission.MyCompetitionsModel
+@{
+    ViewData["Title"] = "My Competitions History";
+    ViewData["RoleBadge"] = "MEMBER";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+}
+
+@section Styles {
+    <style>
+        .mc-header {
+            background: linear-gradient(135deg, #0f2744 0%, #0c3b6b 60%, #0f4d8a 100%);
+            border-radius: 12px;
+            padding: 2rem 2rem 1.75rem;
+            margin-bottom: 1.5rem;
+            color: #fff;
+        }
+
+        .mc-breadcrumb {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 0.5rem;
+        }
+
+            .mc-breadcrumb a {
+                color: rgba(255,255,255,0.5);
+                text-decoration: none;
+            }
+
+                .mc-breadcrumb a:hover {
+                    color: rgba(255,255,255,0.85);
+                }
+
+        .mc-breadcrumb-sep {
+            margin: 0 6px;
+            opacity: 0.4;
+        }
+
+        .mc-breadcrumb-current {
+            color: rgba(255,255,255,0.9);
+            font-weight: 500;
+        }
+
+        .mc-header h1 {
+            font-size: 26px;
+            font-weight: 500;
+            color: #fff;
+            margin-bottom: 0.4rem;
+        }
+
+        .mc-header p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+            margin: 0;
+        }
+
+       
+        /* Toolbar */
+        .mc-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+            .mc-toolbar h2 {
+                font-size: 16px;
+                font-weight: 500;
+                color: var(--color-text-primary);
+            }
+
+        .mc-search {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--color-background-secondary);
+            border: 0.5px solid var(--color-border-tertiary);
+            border-radius: 8px;
+            padding: 6px 12px;
+        }
+
+            .mc-search input {
+                border: none;
+                background: transparent;
+                outline: none;
+                font-size: 13px;
+                color: var(--color-text-primary);
+                width: 220px;
+            }
+
+                .mc-search input::placeholder {
+                    color: var(--color-text-secondary);
+                }
+
+        .mc-search-icon {
+            font-size: 13px;
+            color: var(--color-text-secondary);
+        }
+
+        /* Table card */
+        .mc-table-card {
+            background: var(--color-background-primary);
+            border: 0.5px solid var(--color-border-tertiary);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+
+        .mc-table-scroll {
+            overflow-x: auto;
+        }
+
+        .mc-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+            .mc-table thead th {
+                font-size: 11px;
+                font-weight: 500;
+                text-transform: uppercase;
+                letter-spacing: 0.07em;
+                color: var(--color-text-secondary);
+                padding: 10px 16px;
+                border-bottom: 0.5px solid var(--color-border-tertiary);
+                background: var(--color-background-secondary);
+                white-space: nowrap;
+                text-align: left;
+            }
+
+                .mc-table thead th.center {
+                    text-align: center;
+                }
+
+            .mc-table tbody tr {
+                border-bottom: 0.5px solid var(--color-border-tertiary);
+                transition: background 0.12s;
+            }
+
+                .mc-table tbody tr:last-child {
+                    border-bottom: none;
+                }
+
+                .mc-table tbody tr:hover {
+                    background: var(--color-background-secondary);
+                }
+
+            .mc-table tbody td {
+                padding: 12px 16px;
+                font-size: 13px;
+                color: var(--color-text-primary);
+                vertical-align: middle;
+            }
+
+                .mc-table tbody td.center {
+                    text-align: center;
+                }
+
+        .mc-row-code {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--color-text-secondary);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        .mc-row-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-text-primary);
+        }
+
+        .mc-time {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+        }
+
+        .mc-meta-live {
+            color: #3b6d11;
+            font-weight: 500;
+        }
+
+        /* Badges */
+        .mc-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 500;
+            padding: 3px 10px;
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+
+        .mc-badge-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .mc-badge--active {
+            background: #eaf3de;
+            color: #3b6d11;
+        }
+
+            .mc-badge--active .mc-badge-dot {
+                background: #3b6d11;
+            }
+
+        .mc-badge--upcoming {
+            background: #e6f1fb;
+            color: #185fa5;
+        }
+
+            .mc-badge--upcoming .mc-badge-dot {
+                background: #185fa5;
+            }
+
+        .mc-badge--closed {
+            background: #f1efea;
+            color: #5f5e5a;
+        }
+
+            .mc-badge--closed .mc-badge-dot {
+                background: #888780;
+            }
+
+        .mc-badge--grading {
+            background: #faeeda;
+            color: #633806;
+        }
+
+            .mc-badge--grading .mc-badge-dot {
+                background: #854f0b;
+            }
+
+        .mc-mode-pill {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 9px;
+            border-radius: 20px;
+            border: 0.5px solid var(--color-border-tertiary);
+            color: var(--color-text-secondary);
+            background: var(--color-background-secondary);
+        }
+
+        .mc-btn-score {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #185fa5;
+            background: #e6f1fb;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 14px;
+            cursor: pointer;
+            transition: background 0.15s;
+            white-space: nowrap;
+        }
+
+            .mc-btn-score:hover {
+                background: #b5d4f4;
+            }
+
+        /* Empty row */
+        .mc-empty-row td {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--color-text-secondary);
+            font-size: 14px;
+        }
+
+        /* Skeleton */
+        .mc-skeleton {
+            background: var(--color-background-secondary);
+            border-radius: 8px;
+            animation: mc-pulse 1.4s ease-in-out infinite;
+        }
+
+        @@keyframes mc-pulse {
+            0%, 100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .4
+            }
+        }
+
+        /* ── Modal ── */
+        .mc-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 1040;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+            .mc-modal-backdrop.open {
+                display: flex;
+            }
+
+        .mc-modal {
+            background: #ffffff;
+            border: 0.5px solid var(--color-border-tertiary);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 580px;
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .mc-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.25rem;
+            border-bottom: 0.5px solid var(--color-border-tertiary);
+            flex-shrink: 0;
+        }
+
+            .mc-modal-header h3 {
+                font-size: 15px;
+                font-weight: 500;
+                color: var(--color-text-primary);
+                margin: 0;
+            }
+
+        .mc-modal-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: var(--color-text-secondary);
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+            .mc-modal-close:hover {
+                background: var(--color-background-secondary);
+            }
+
+        .mc-modal-body {
+            padding: 1.25rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .mc-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 1rem 1.25rem;
+            border-top: 0.5px solid var(--color-border-tertiary);
+            flex-shrink: 0;
+        }
+
+        /* Score tiles */
+        .mc-score-grid {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 10px;
+            margin-bottom: 1.25rem;
+        }
+
+        .mc-score-tile {
+            background: var(--color-background-secondary);
+            border-radius: 8px;
+            padding: .75rem;
+            text-align: center;
+        }
+
+        .mc-score-tile-label {
+            font-size: 11px;
+            color: var(--color-text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .mc-score-tile-val {
+            font-size: 20px;
+            font-weight: 500;
+            color: var(--color-text-primary);
+        }
+
+            .mc-score-tile-val.final {
+                color: #185fa5;
+            }
+
+            .mc-score-tile-val.rank {
+                color: #854f0b;
+            }
+
+        .mc-criteria-heading {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-text-primary);
+            margin-bottom: 8px;
+        }
+
+        .mc-criteria-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+            .mc-criteria-table th {
+                font-size: 11px;
+                font-weight: 500;
+                text-transform: uppercase;
+                letter-spacing: .07em;
+                color: var(--color-text-secondary);
+                padding: 8px 12px;
+                background: var(--color-background-secondary);
+                border-bottom: 0.5px solid var(--color-border-tertiary);
+                text-align: left;
+            }
+
+            .mc-criteria-table td {
+                padding: 9px 12px;
+                border-bottom: 0.5px solid var(--color-border-tertiary);
+                color: var(--color-text-primary);
+            }
+
+            .mc-criteria-table tr:last-child td {
+                border-bottom: none;
+            }
+
+        .mc-btn-appeal {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #633806;
+            background: #faeeda;
+            border: none;
+            border-radius: 8px;
+            padding: 7px 16px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background .15s;
+        }
+
+            .mc-btn-appeal:hover {
+                background: #fac775;
+            }
+
+        .mc-btn-secondary {
+            font-size: 13px;
+            color: var(--color-text-secondary);
+            background: var(--color-background-secondary);
+            border: 0.5px solid var(--color-border-tertiary);
+            border-radius: 8px;
+            padding: 7px 16px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .mc-btn-secondary:hover {
+                background: var(--color-background-tertiary);
+            }
+
+        @@media (max-width: 640px) {
+
+            .mc-toolbar {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .mc-score-grid {
+                grid-template-columns: repeat(2,1fr);
+            }
+        }
+    </style>
+}
+
+<!-- ── Header ── -->
+<div class="mc-header">
+    <div class="mc-breadcrumb">
+        <a asp-page="/Competitions/Browse">Danh sách cuộc thi</a>
+        <span class="mc-breadcrumb-sep">/</span>
+        <span class="mc-breadcrumb-current">Lịch sử cuộc thi</span>
+    </div>
+    <h1>Lịch sử cuộc thi</h1>
+    <p>Xem điểm số các cuộc thi bạn đã tham gia.</p>
+</div>
+
+<!-- ── Toolbar ── -->
+<div class="mc-toolbar">
+    <h2>Danh sách cuộc thi</h2>
+    <div class="mc-search">
+        <span class="mc-search-icon"><i class="bi bi-search"></i></span>
+        <input type="text" id="mcSearchInput" placeholder="Tìm kiếm tên hoặc mã cuộc thi..." oninput="filterTable()" />
+    </div>
+</div>
+
+<!-- ── Table ── -->
+<div class="mc-table-card">
+    <div class="mc-table-scroll">
+        <table class="mc-table">
+            <thead>
+                <tr>
+                    <th>Mã / Tên cuộc thi</th>
+                    <th class="center">Trạng thái</th>
+                    <th class="center">Hình thức</th>
+                    <th>Thời gian</th>
+                    <th>Điểm cuối</th>
+                    <th>Xếp hạng</th>
+                    <th class="center">Hành động</th>
+                </tr>
+            </thead>
+            <tbody id="mcTableBody">
+                <tr class="mc-empty-row">
+                    <td colspan="5">
+                        <i class="bi bi-hourglass-split" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.3;"></i>
+                        Đang tải dữ liệu...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ── Modal ── -->
+<div class="mc-modal-backdrop" id="mcModalBackdrop">
+    <div class="mc-modal">
+        <div class="mc-modal-header">
+            <h3 id="mcModalTitle">Chi tiết điểm số</h3>
+            <button class="mc-modal-close" onclick="closeModal()">&#x2715;</button>
+        </div>
+        <div class="mc-modal-body" id="mcModalBody"></div>
+        <div class="mc-modal-footer">
+            <a id="mcAppealBtn" class="mc-btn-appeal" href="#" style="display:none;">
+                <i class="bi bi-flag"></i> Khiếu nại
+            </a>
+            <button class="mc-btn-secondary" onclick="closeModal()">Đóng</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const isViewingOtherUser = @Model.IsViewingOtherUser.ToString().ToLower();
+        const viewedUserId = '@(Model.UserId.HasValue ? Model.UserId.Value.ToString() : "")';
+        let allCompetitions = [];
+
+        function fmt(dateStr) {
+            if (!dateStr) return null;
+            return new Date(dateStr).toLocaleDateString('vi-VN');
+        }
+
+        function statusMeta(code) {
+            const map = {
+                'ACTIVE':   { cls: 'mc-badge--active',   label: 'Đang diễn ra' },
+                'UPCOMING': { cls: 'mc-badge--upcoming',  label: 'Sắp diễn ra'  },
+                'CLOSED':   { cls: 'mc-badge--closed',    label: 'Đã kết thúc'  },
+                'GRADING':  { cls: 'mc-badge--grading',   label: 'Đang chấm'    },
+            };
+            return map[code] || { cls: 'mc-badge--closed', label: code };
+        }
+
+        function modePill(code) {
+            const labels = { 'INDIVIDUAL': 'Cá nhân', 'TEAM': 'Đội nhóm' };
+            return labels[code] || code;
+        }
+
+        function buildRow(c) {
+            const { cls, label } = statusMeta(c.statusCode);
+            const open  = fmt(c.openAt) || '—';
+            const close = c.closeAt ? fmt(c.closeAt) : null;
+            const timeHtml = close
+                ? `<span class="mc-time">${open} → ${close}</span>`
+                : `<span class="mc-time">${open} → <span class="mc-meta-live">Đang diễn ra</span></span>`;
+
+            return `
+            <tr>
+                <td>
+                    <div class="mc-row-code">${c.competitionCode || '—'}</div>
+                    <div class="mc-row-title"><a href="/Competitions/Details/${c.competitionId}"
+                        style="text-decoration:none; color:inherit;">
+                        ${c.title || '—'}
+                     </div>
+                </td>
+                <td class="center">
+                    <span class="mc-badge ${cls}">
+                        <span class="mc-badge-dot"></span>${label}
+                    </span>
+                </td>
+                <td class="center">
+                    <span class="mc-mode-pill">${modePill(c.participationModeCode)}</span>
+                </td>
+                <td>${timeHtml}</td>
+               <td class="center">${renderScore(c.finalScore)}</td>
+                <td class="center">${renderRank(c.rankNumber)}</td>
+                <td class="center">
+                    <button class="mc-btn-score"
+                        onclick="viewScore('${c.competitionId}', '${(c.title || '').replace(/'/g, "\\'")}')">
+                        <i class="bi bi-bar-chart-line"></i> Xem điểm
+                    </button>
+                </td>
+            </tr>`;
+        }
+
+        async function loadCompetitions() {
+            try {
+                const userParam = viewedUserId ? `&userId=${viewedUserId}` : '';
+                const res  = await fetch(`?handler=MyCompetitions${userParam}`);
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                allCompetitions = data;
+
+                renderTable(data);
+            } catch {
+                document.getElementById('mcTableBody').innerHTML = `
+                    <tr class="mc-empty-row">
+                        <td colspan="5">
+                            <i class="bi bi-exclamation-circle" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.3;"></i>
+                            Không thể tải dữ liệu. Vui lòng thử lại.
+                        </td>
+                    </tr>`;
+            }
+        }
+
+        function renderTable(list) {
+            const body = document.getElementById('mcTableBody');
+            if (!list || list.length === 0) {
+                body.innerHTML = `
+                    <tr class="mc-empty-row">
+                        <td colspan="5">
+                            <i class="bi bi-inbox" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.3;"></i>
+                            Không có cuộc thi nào
+                        </td>
+                    </tr>`;
+                return;
+            }
+            body.innerHTML = list.map(buildRow).join('');
+        }
+
+        function filterTable() {
+            const q = document.getElementById('mcSearchInput').value.toLowerCase().trim();
+            const filtered = q
+                ? allCompetitions.filter(c =>
+                    (c.title || '').toLowerCase().includes(q) ||
+                    (c.competitionCode || '').toLowerCase().includes(q))
+                : allCompetitions;
+            renderTable(filtered);
+        }
+
+        async function viewScore(competitionId, title) {
+            document.getElementById('mcModalTitle').textContent = title || 'Chi tiết điểm số';
+            document.getElementById('mcAppealBtn').style.display = 'none';
+            document.getElementById('mcModalBody').innerHTML = `
+                <div style="display:flex;gap:10px;flex-direction:column;">
+                    <div class="mc-skeleton" style="height:100px;border-radius:8px;"></div>
+                    <div class="mc-skeleton" style="height:160px;border-radius:8px;margin-top:2px;"></div>
+                </div>`;
+            openModal();
+
+            try {
+                const userParam = viewedUserId ? `&userId=${viewedUserId}` : '';
+                const res  = await fetch(`?handler=Score&competitionId=${competitionId}${userParam}`);
+                const data = res.ok ? await res.json() : null;
+
+                if (!data || Object.keys(data).length === 0) {
+                    document.getElementById('mcModalBody').innerHTML = `
+                        <div style="text-align:center;padding:2rem;color:var(--color-text-secondary);font-size:14px;">
+                            <i class="bi bi-inbox" style="font-size:32px;display:block;margin-bottom:10px;opacity:0.3;"></i>
+                            Chưa có dữ liệu điểm cho cuộc thi này.
+                        </div>`;
+                    return;
+                }
+
+                let html = `
+                    <div class="mc-score-grid">
+                        <div class="mc-score-tile">
+                            <div class="mc-score-tile-label">Điểm giám khảo</div>
+                            <div class="mc-score-tile-val">${Number(data.organizerRawScore || 0).toFixed(1)}</div>
+                        </div>
+                        <div class="mc-score-tile">
+                            <div class="mc-score-tile-label">Điểm bình chọn</div>
+                            <div class="mc-score-tile-val">${Number(data.likeNormalizedScore || 0).toFixed(1)}</div>
+                        </div>
+                        <div class="mc-score-tile">
+                            <div class="mc-score-tile-label">Lượt thích</div>
+                            <div class="mc-score-tile-val">${data.likeCount ?? 0}</div>
+                        </div>
+                        <div class="mc-score-tile">
+                            <div class="mc-score-tile-label">Điểm cuối</div>
+                            <div class="mc-score-tile-val final">${Number(data.finalScore || 0).toFixed(2)}</div>
+                        </div>
+                        <div class="mc-score-tile">
+                            <div class="mc-score-tile-label">Xếp hạng</div>
+                            <div class="mc-score-tile-val rank">${data.rankNumber != null ? '#' + data.rankNumber : 'N/A'}</div>
+                        </div>
+                    </div>`;
+
+                if (data.criteriaScores && data.criteriaScores.length > 0) {
+                    html += `
+                    <div class="mc-criteria-heading">Điểm theo tiêu chí</div>
+                    <table class="mc-criteria-table">
+                        <thead>
+                            <tr>
+                                <th>Tiêu chí</th>
+                                <th style="text-align:right;">Điểm</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.criteriaScores.map(c => `
+                            <tr>
+                                <td>${c.criterionName}</td>
+                                <td style="text-align:right;">${Number(c.rawScore).toFixed(1)}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>`;
+                }
+
+                document.getElementById('mcModalBody').innerHTML = html;
+
+                if (typeof isViewingOtherUser === 'undefined' || !isViewingOtherUser) {
+                    const btn = document.getElementById('mcAppealBtn');
+                    btn.style.display = '';
+                    btn.href = `/Competitions/Appeal?competitionId=${competitionId}`
+                        + `&competitionTitle=${encodeURIComponent(data.title || '')}`
+                        + `&appealCloseAt=${data.appealCloseAt ? encodeURIComponent(data.appealCloseAt) : ''}`
+                        + `&rankNumber=${data.rankNumber != null ? encodeURIComponent(data.rankNumber) : ''}`
+                        + `&officialScore=${data.finalScore != null ? encodeURIComponent(data.finalScore) : ''}`;
+                }
+
+            } catch {
+                document.getElementById('mcModalBody').innerHTML = `
+                    <div style="text-align:center;padding:2rem;color:var(--color-text-danger);font-size:14px;">
+                        Không thể tải dữ liệu. Vui lòng thử lại.
+                    </div>`;
+            }
+        }
+
+        function openModal() {
+            document.getElementById('mcModalBackdrop').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('mcModalBackdrop').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        document.getElementById('mcModalBackdrop').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeModal();
+        });
+
+                function renderScore(score) {
+            if (score === null || score === undefined) {
+                return `<span style="color:#9ca3af;font-style:italic;">N/A</span>`;
+            }
+
+            let color = "#16a34a";
+
+            if (score >= 90) color = "#15803d";
+            else if (score < 50) color = "#dc2626";
+
+            return `<span style="font-weight:600;color:${color}">
+                ${Number(score).toFixed(2)}
+            </span>`;
+        }
+
+        function renderRank(rank) {
+            if (rank === null || rank === undefined) {
+                return `<span style="color:#9ca3af;">—</span>`;
+            }
+
+            let bg = "#eef2ff", color = "#4f46e5";
+
+            if (rank === 1) { bg = "#fef3c7"; color = "#b45309"; }
+            else if (rank === 2) { bg = "#e5e7eb"; color = "#374151"; }
+            else if (rank === 3) { bg = "#fde68a"; color = "#92400e"; }
+
+            return `<span style="
+                font-weight:600;
+                padding:3px 10px;
+                border-radius:999px;
+                background:${bg};
+                color:${color};
+            ">#${rank}</span>`;
+        }
+        loadCompetitions();
+    </script>
+}

@@ -1,0 +1,62 @@
+@page
+@using licos_fe.Auth
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+    var roles = UserRoleHelper.GetRoles(HttpContext);
+    var isAuthenticated = roles.Any();
+    var homeUrl = "/Posts";
+    if (isAuthenticated)
+    {
+        // Ưu tiên vai trò theo thứ tự Admin > Organizer > Mentor > Member
+        if (roles.Contains("ADMIN", StringComparer.OrdinalIgnoreCase)) homeUrl = "/Admin/Dashboard";
+        else if (roles.Contains("ORGANIZER", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Organizer/Dashboard";
+        else if (roles.Contains("MENTOR", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Mentor/Dashboard";
+        else if (roles.Contains("MEMBER", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Competitions/List";
+    }
+}
+
+<div class="container py-5 mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <div class="mb-4">
+                <span class="material-symbols-outlined text-danger" style="font-size: 5rem;">error</span>
+            </div>
+            
+            <h1 class="display-4 fw-bold text-dark mb-3">Oops! @ViewData["Title"]</h1>
+            
+            <p class="fs-5 text-muted mb-4 text-break">
+                @(string.IsNullOrEmpty(Model.ErrorMessage) 
+                    ? "An error occurred while processing your request. Please try again later." 
+                    : Model.ErrorMessage)
+            </p>
+
+            @if (Model.ShowRequestId)
+            {
+                <div class="alert alert-light border rounded-pill d-inline-block px-4 py-2 mb-4">
+                    <small class="text-secondary">
+                        <strong>Request ID:</strong> <code>@Model.RequestId</code>
+                    </small>
+                </div>
+            }
+
+            <div class="mt-2">
+                <a href="@homeUrl" class="btn btn-primary btn-lg px-5 fw-bold shadow-sm rounded-pill transition">
+                    Back to Home
+                </a>
+            </div>
+
+            <div class="mt-5 pt-5 border-top small text-muted">
+                <p>If you believe this is a technical issue, please contact our support team with the Request ID provided above.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .transition { transition: all 0.3s ease; }
+    .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48; }
+</style>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />

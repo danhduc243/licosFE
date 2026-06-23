@@ -1,0 +1,74 @@
+@page
+@using licos_fe.Auth
+@model licos_fe.Pages.Errors._404Model
+@{
+    ViewData["Title"] = "Không tìm thấy trang";
+    var roles = UserRoleHelper.GetRoles(HttpContext);
+    var isAuthenticated = roles.Any();
+    Layout = isAuthenticated ? "_DashboardLayout" : "_PublicLayout";
+
+    var homeUrl = "/Posts";
+    if (isAuthenticated)
+    {
+        // Ưu tiên vai trò theo thứ tự Admin > Organizer > Mentor > Member
+        if (roles.Contains("ADMIN", StringComparer.OrdinalIgnoreCase)) homeUrl = "/Admin/Dashboard";
+        else if (roles.Contains("ORGANIZER", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Organizer/Dashboard";
+        else if (roles.Contains("MENTOR", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Mentor/Dashboard";
+        else if (roles.Contains("MEMBER", StringComparer.OrdinalIgnoreCase)) homeUrl = "/V2/Competitions/List";
+    }
+}
+
+<div class="container min-vh-100 d-flex align-items-center justify-content-center py-5">
+    <div class="text-center" style="max-width: 800px;">
+        <div class="content-wrapper">
+            <h1 class="display-1 fw-black text-primary mb-0" style="font-size: 10rem; line-height: 1;">404</h1>
+            <h2 class="display-4 fw-bold text-dark mb-4 mt-2">Ối! Trang này đã biến mất</h2>
+            <p class="lead text-secondary mb-5 fs-4 px-md-5">
+                Có vẻ như đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển sang một vị trí khác. Hãy để chúng tôi đưa bạn quay lại lộ trình đúng đắn.
+            </p>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="@homeUrl" class="btn btn-primary btn-lg px-5 py-3 fw-bold rounded-pill shadow-lg transition-transform hvr-grow">
+                    <span class="d-flex align-items-center justify-content-center gap-2">
+                        <span class="material-symbols-outlined">home</span>
+                        Quay lại Trang Chủ
+                    </span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .fw-black { font-weight: 900; }
+    .text-primary { color: #0d6efd !important; }
+    
+    .hvr-grow {
+        display: inline-block;
+        vertical-align: middle;
+        transform: translateZ(0);
+        box-shadow: 0 0 1px rgba(0, 0, 0, 0);
+        backface-visibility: hidden;
+        transition-duration: 0.3s;
+        transition-property: transform;
+    }
+
+    .hvr-grow:hover, .hvr-grow:focus, .hvr-grow:active {
+        transform: scale(1.05);
+    }
+
+    .transition-transform {
+        transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body {
+        background-color: #f8f9fa;
+        background-image: radial-gradient(#dee2e6 0.5px, transparent 0.5px);
+        background-size: 20px 20px;
+    }
+
+    .material-symbols-outlined {
+        font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+</style>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />

@@ -1,0 +1,313 @@
+@page
+@model licos_fe.Pages.Auth.LoginModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Đăng nhập - LICOS";
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <title>Đăng nhập - LICOS</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+        @@import url('https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700&family=Space+Grotesk:wght@@500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow: hidden;
+        }
+
+        .neon-bg {
+            background: radial-gradient(circle at 50% 50%, #3b0764 0%, #000000 70%);
+            background-size: 200% 200%;
+            animation: neonPulse 25s linear infinite;
+        }
+
+        @@keyframes neonPulse {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        .neon-text {
+            color: #fff;
+            text-shadow: 0 0 15px #67e8f9, 0 0 30px #22d3ee, 0 0 60px #a855f7, 0 0 100px #c026d3;
+        }
+
+        .glass-neon {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(168, 85, 247, 0.5);
+            box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
+            position: relative;
+            overflow: hidden;
+            transform: none !important;
+            transition: box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+
+            .glass-neon::before {
+                content: '';
+                position: absolute;
+                top: var(--mouse-y, 50%);
+                left: var(--mouse-x, 50%);
+                width: 420px;
+                height: 420px;
+                background: radial-gradient(circle, rgba(168, 85, 247, 0.45) 10%, rgba(103, 232, 249, 0.25) 35%, transparent 70%);
+                transform: translate(-50%, -50%);
+                pointer-events: none;
+                z-index: 1;
+                opacity: 0.75;
+            }
+
+        .glass-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .logo-neon {
+            font-family: 'Space Grotesk', sans-serif;
+            animation: flicker 2.5s infinite alternate;
+        }
+
+        @@keyframes flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow: 0 0 15px #67e8f9, 0 0 30px #22d3ee, 0 0 60px #a855f7;
+            }
+
+            20%, 24%, 55% {
+                text-shadow: 0 0 25px #67e8f9, 0 0 50px #22d3ee, 0 0 90px #c026d3;
+            }
+        }
+
+        .neon-dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #67e8f9;
+            border-radius: 50%;
+            box-shadow: 0 0 12px #67e8f9;
+            animation: floatDot 20s linear infinite;
+            opacity: 0.6;
+        }
+
+        @@keyframes floatDot {
+            0% {
+                transform: translateY(100vh) scale(0.5);
+            }
+
+            100% {
+                transform: translateY(-100vh) scale(1.2);
+            }
+        }
+
+        .sparkle {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #fff, 0 0 20px #a855f7;
+            pointer-events: none;
+            z-index: 9999;
+            animation: sparkleAnim 0.8s forwards;
+            opacity: 0.9;
+        }
+
+        @@keyframes sparkleAnim {
+            0% {
+                transform: scale(1) translate(0, 0);
+                opacity: 0.95;
+            }
+
+            100% {
+                transform: scale(0) translate(var(--dx, 0px), var(--dy, 12px));
+                opacity: 0;
+            }
+        }
+
+        /* Google button */
+        .google-login-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+        }
+
+        .google-btn-center {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+            .google-btn-center > div {
+                margin: 0 auto !important;
+            }
+
+        /* Fix iframe Google render lệch */
+        .google-login-wrap iframe {
+            display: block;
+            margin: auto !important;
+            border-radius: 999px !important;
+        }
+      
+    </style>
+</head>
+<body class="neon-bg min-h-screen flex items-center justify-center relative text-white">
+
+    <div id="particles" class="absolute inset-0 pointer-events-none"></div>
+
+    <div class="max-w-md w-full mx-4 relative z-10">
+        <div class="text-center mb-12">
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-3xl border border-cyan-400/40 bg-black/50 mb-6 backdrop-blur-md">
+                <span class="text-6xl font-bold logo-neon neon-text">L</span>
+            </div>
+            <h1 class="text-6xl font-bold tracking-tighter neon-text logo-neon">LICOS</h1>
+            <p class="text-cyan-300 mt-3 text-xl">Hệ thống Tổ chức Thi đấu Nội bộ Phòng Lab</p>
+        </div>
+
+        <div id="glassCard" class="glass-neon rounded-3xl p-10 border border-purple-500/40">
+            <div class="glass-content">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl font-semibold neon-text">Đăng nhập hệ thống</h2>
+                    <p class="text-purple-200 mt-3">Thi đấu bằng nhiệt huyết, tỏa sáng bằng tuổi trẻ</p>
+                </div>
+
+                <div class="space-y-6">
+                    <div id="g_id_onload"
+                         data-client_id="@Model.GoogleClientId"
+                         data-callback="handleCredentialResponse"
+                         data-auto_prompt="false">
+                    </div>
+
+                    <div class="google-login-wrap mt-6">
+                        <div class="google-btn-center">
+                            <div class="g_id_signin"
+                                 data-type="standard"
+                                 data-size="large"
+                                 data-theme="outline"
+                                 data-text="signin_with"
+                                 data-shape="pill"
+                                 data-logo_alignment="left"
+                                 data-width="320">
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="tokenForm" method="post" asp-page-handler="Google">
+                        <input type="hidden" id="idToken" name="idToken" />
+                        <input type="hidden" id="timeZoneId" name="timeZoneId" />
+                        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                    </form>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.PendingMessage))
+                {
+                    <div class="mt-6 p-4 bg-yellow-900/40 border border-yellow-500/60 rounded-2xl text-yellow-300 text-sm text-center">
+                        ⏳ @Model.PendingMessage
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                {
+                    <div class="mt-6 p-4 bg-red-900/40 border border-red-500/60 rounded-2xl text-red-300 text-sm text-center">
+                        ⚠️ @Model.ErrorMessage
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="text-center mt-10 text-white/40 text-xs tracking-widest">
+            © 2026 LICOS • Neon Interactive
+        </div>
+    </div>
+
+    <script>
+        const card = document.getElementById('glassCard');
+
+        function isOutsideCard(x, y) {
+            const rect = card.getBoundingClientRect();
+            return (
+                x < rect.left ||
+                x > rect.right ||
+                y < rect.top ||
+                y > rect.bottom
+            );
+        }
+
+        card.addEventListener('mousemove', (e) => {
+            const rect = card.getBoundingClientRect();
+            const mouseX = ((e.clientX - rect.left) / rect.width) * 100;
+            const mouseY = ((e.clientY - rect.top) / rect.height) * 100;
+
+            card.style.setProperty('--mouse-x', `${mouseX}%`);
+            card.style.setProperty('--mouse-y', `${mouseY}%`);
+        });
+
+        let lastSparkleTime = 0;
+
+        function createSparkle(x, y) {
+            const sparkle = document.createElement('div');
+            sparkle.className = 'sparkle';
+            sparkle.style.left = `${x}px`;
+            sparkle.style.top = `${y}px`;
+            sparkle.style.background = Math.random() > 0.5 ? '#a855f7' : '#67e8f9';
+            sparkle.style.setProperty('--dx', `${(Math.random() - 0.5) * 24}px`);
+            sparkle.style.setProperty('--dy', `${Math.random() * 24 + 6}px`);
+
+            document.body.appendChild(sparkle);
+
+            setTimeout(() => {
+                sparkle.remove();
+            }, 800);
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isOutsideCard(e.clientX, e.clientY)) return;
+
+            const now = Date.now();
+            if (now - lastSparkleTime < 22) return;
+            lastSparkleTime = now;
+
+            if (Math.random() > 0.42) {
+                createSparkle(
+                    e.clientX + (Math.random() * 20 - 10),
+                    e.clientY + (Math.random() * 20 - 10)
+                );
+            }
+        });
+
+        function createNeonDots() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 35; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'neon-dot';
+                dot.style.left = Math.random() * 100 + '%';
+                dot.style.animationDelay = '-' + Math.random() * 20 + 's';
+                dot.style.animationDuration = (15 + Math.random() * 25) + 's';
+                container.appendChild(dot);
+            }
+        }
+
+        createNeonDots();
+
+        function handleCredentialResponse(response) {
+            const timeZone = Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone || "";
+            document.getElementById("timeZoneId").value = timeZone;
+            document.getElementById("idToken").value = response.credential;
+            document.getElementById("tokenForm").submit();
+        }
+    </script>
+</body>
+</html>

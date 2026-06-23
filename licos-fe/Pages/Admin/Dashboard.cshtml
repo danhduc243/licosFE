@@ -1,0 +1,266 @@
+@page
+@model licos_fe.Pages.Admin.DashboardModel
+@{
+    var stats = Model.Stats;
+}
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+    <h2 class="fw-bold mb-1">Thống kê và Chỉ số Hệ thống</h2>
+        <div class="text-muted small">Phân tích mở rộng cho người dùng, cuộc thi, bài nộp, khiếu nại và xu hướng hàng tuần.</div>
+    </div>
+    <form method="post" asp-page-handler="Refresh" class="m-0">
+        <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
+            <i class="bi bi-arrow-clockwise me-1"></i>Làm mới
+        </button>
+    </form>
+</div>
+
+@if (Model.LastRefreshedUtc.HasValue)
+{
+    <div class="text-muted small mb-3">Lần làm mới cuối: @Model.LastRefreshedUtc.Value.ToString("yyyy-MM-dd HH:mm:ss") UTC</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+        <span>@Model.ErrorMessage</span>
+        <form method="post" asp-page-handler="Refresh" class="m-0">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Thử lại</button>
+        </form>
+    </div>
+}
+
+@if (stats is null)
+{
+    <div class="alert alert-info">Không có dữ liệu dashboard.</div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Tổng người dùng</div>
+                    <div class="display-6 fw-bold">@stats.Summary.TotalUsers</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Người dùng hoạt động</div>
+                    <div class="display-6 fw-bold text-success">@stats.Summary.ActiveUsers</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Người dùng chờ duyệt</div>
+                    <div class="display-6 fw-bold text-warning">@stats.Summary.PendingUsers</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Người dùng bị khóa</div>
+                    <div class="display-6 fw-bold text-danger">@stats.Summary.ProhibitedUsers</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Cuộc thi</div>
+                    <div class="display-6 fw-bold">@stats.Summary.TotalCompetitions</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Bài nộp</div>
+                    <div class="display-6 fw-bold">@stats.Summary.TotalSubmissions</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Khiếu nại đang mở</div>
+                    <div class="display-6 fw-bold">@stats.Summary.OpenAppeals</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Chờ duyệt mentor</div>
+                    <div class="display-6 fw-bold">@stats.Summary.PendingMentorReviews</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!Model.HasAnyData)
+    {
+        <div class="alert alert-secondary mb-4">
+            Tất cả các chỉ số hiện đều ở mức không. Dashboard đã sẵn sàng và sẽ câp nhật khi hệ thống có hoạt động.
+        </div>
+    }
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom p-3">
+                    <h6 class="fw-bold mb-0 text-uppercase text-muted small">Phân bố trạng thái người dùng</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Trạng thái</th>
+                                <th class="text-end">Số lượng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (stats.UserStatusBreakdown.Count == 0)
+                            {
+                                <tr><td colspan="2" class="text-muted">Không có dữ liệu trạng thái người dùng.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var row in stats.UserStatusBreakdown)
+                                {
+                                    <tr>
+                                        <td>@row.Status</td>
+                                        <td class="text-end fw-semibold">@row.Count</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom p-3">
+                    <h6 class="fw-bold mb-0 text-uppercase text-muted small">Phân bố trạng thái cuộc thi</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Trạng thái</th>
+                                <th class="text-end">Số lượng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (stats.CompetitionStatusBreakdown.Count == 0)
+                            {
+                                <tr><td colspan="2" class="text-muted">Không có dữ liệu trạng thái cuộc thi.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var row in stats.CompetitionStatusBreakdown)
+                                {
+                                    <tr>
+                                        <td>@row.Status</td>
+                                        <td class="text-end fw-semibold">@row.Count</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom p-3">
+            <h6 class="fw-bold mb-0 text-uppercase text-muted small">Xu hướng tuần (12 tuần gần nhất, UTC)</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tuần bắt đầu (UTC)</th>
+                        <th>Tuần kết thúc (UTC)</th>
+                        <th class="text-end">Người dùng mới</th>
+                        <th class="text-end">Cuộc thi mới</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (stats.WeeklyTrend.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-muted">Không có dữ liệu xu hướng.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var point in stats.WeeklyTrend)
+                        {
+                            var weekEndInclusive = point.WeekEndUtc.AddDays(-1);
+                            <tr>
+                                <td>@point.WeekStartUtc.ToString("yyyy-MM-dd")</td>
+                                <td>@weekEndInclusive.ToString("yyyy-MM-dd")</td>
+                                <td class="text-end fw-semibold">@point.NewUsers</td>
+                                <td class="text-end fw-semibold">@point.NewCompetitions</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom p-3">
+            <h6 class="fw-bold mb-0 text-uppercase text-muted small">Top cuộc thi theo bài nộp</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Cuộc thi</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Bài nộp</th>
+                        <th class="text-end">Người tham gia</th>
+                        <th class="text-end pe-3">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (stats.TopCompetitions.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-muted ps-3">Chưa có cuộc thi nào.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var competition in stats.TopCompetitions)
+                        {
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-semibold">@competition.Title</div>
+                                    <div class="text-muted small">@competition.CompetitionCode</div>
+                                </td>
+                                <td>@competition.StatusCode</td>
+                                <td class="text-end fw-semibold">@competition.SubmissionCount</td>
+                                <td class="text-end fw-semibold">@competition.ParticipantCount</td>
+                                <td class="text-end pe-3">
+                                    <a class="btn btn-sm btn-outline-primary" asp-page="/Competitions/Details" asp-route-id="@competition.CompetitionId">Mở</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

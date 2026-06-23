@@ -1,0 +1,298 @@
+@page "{competitionId:guid?}"
+@model licos_fe.Pages.Competitions.AppealModel
+@using licos_fe.Auth
+@{
+    ViewData["Title"] = "Khiếu Nại Điểm Thi";
+    var userTimeZoneId = UserTimeZoneHelper.ResolveUserTimeZone(HttpContext);
+}
+
+<style>
+    body {
+        background-color: #f8f9fa;
+    }
+
+    .complaint-header {
+        background-color: #212529;
+        color: white;
+        padding: 3rem 0;
+        margin-bottom: 2rem;
+        border-radius: 0 0 16px 16px;
+    }
+
+    .appeal-card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        background: #fff;
+    }
+
+    .timeline {
+        position: relative;
+        padding-left: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .timeline::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background-color: #e9ecef;
+    }
+
+    .timeline-item {
+        position: relative;
+        margin-bottom: 2rem;
+    }
+
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: -1.75rem;
+        top: 0.25rem;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background-color: #0d6efd;
+        border: 2px solid white;
+        box-shadow: 0 0 0 2px #0d6efd;
+        z-index: 1;
+    }
+
+    .timeline-item.resolved::before {
+        background-color: #198754;
+        box-shadow: 0 0 0 2px #198754;
+    }
+
+    .timeline-item.rejected::before {
+        background-color: #dc3545;
+        box-shadow: 0 0 0 2px #dc3545;
+    }
+</style>
+
+<div class="complaint-header">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-2">
+                <li class="breadcrumb-item">
+                    <a asp-page="/Competitions/Details"
+                       asp-route-id="@Model.CompetitionId"
+                       class="text-white-50 text-decoration-none">
+                        @Model.CompetitionTitle
+                    </a>
+                </li>
+                <li class="breadcrumb-item active text-white" aria-current="page">Khiếu Nại Điểm Thi</li>
+            </ol>
+        </nav>
+
+        <h1 class="fw-bold mb-2 text-danger">
+            <i class="bi bi-exclamation-octagon-fill me-2"></i>Khiếu Nại Điểm Thi
+        </h1>
+        <p class="lead opacity-75 mb-0">
+            Sử dụng biểu mẫu này để nộp khiếu nại chính thức nếu bạn cho rằng có lỗi trong quá trình tính điểm.
+        </p>
+    </div>
+</div>
+
+<div class="container pb-5">
+    @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@Model.SuccessMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@Model.ErrorMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="appeal-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">Nộp Đơn Khiếu Nại Mới</h5>
+                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill shadow-sm">
+                        <i class="bi bi-clock-history me-1"></i>Hạn chót: @TimeZoneDateTimeHelper.Format(Model.AppealCloseAt, userTimeZoneId, "dd/MM/yyyy HH:mm", "Không có")
+                    </span>
+                </div>
+
+                <div class="alert alert-primary bg-primary bg-opacity-10 border-0 shadow-sm d-flex align-items-start mb-4 rounded-4 p-3">
+                    <i class="bi bi-info-circle-fill text-primary mt-1 me-3 fs-5"></i>
+                    <div>
+                        <h6 class="fw-bold text-primary mb-1">Hướng Dẫn Quan Trọng</h6>
+                        <p class="small text-muted mb-0">
+                            Khiếu nại chỉ nên áp dụng cho các lỗi tính toán thực tế hoặc thiếu dữ liệu.
+                            Những bất đồng về tiêu chí đánh giá chủ quan của giám khảo có thể bị từ chối.
+                        </p>
+                    </div>
+                </div>
+
+                <form method="post">
+                    @Html.AntiForgeryToken()
+
+                    <input type="hidden" asp-for="CompetitionTitle" />
+                    <input type="hidden" asp-for="OfficialScore" />
+                    <input type="hidden" asp-for="AppealCloseAt" />
+
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold">Cuộc Thi</label>
+                        <div class="form-control bg-light text-muted d-flex align-items-center">
+                            @(Model.CompetitionTitle ?? "N/A")
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-bold">Điểm Chính Thức Của Bạn</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                </span>
+                                <div class="form-control bg-light border-start-0 ps-0 text-danger fw-bold d-flex align-items-center">
+                                    @(Model.DisplayScore?.ToString("0.##") ?? "N/A")
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-bold">Rank hiện tại của bạn trong cuộc thi</label>
+                        
+                              <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                </span>
+                                <div class="form-control bg-light border-start-0 ps-0 text-danger fw-bold d-flex align-items-center">
+                                    @(Model.RankNumber?.ToString() ?? "N/A")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Input.AppealReason" class="form-label text-muted small fw-bold">
+                            Lý Do Khiếu Nại Chi Tiết
+                        </label>
+                        <textarea asp-for="Input.AppealReason"
+                                  class="form-control border-light shadow-sm bg-light"
+                                  rows="5"
+                                  placeholder="Nêu rõ lý do vì sao bạn cho rằng điểm số không chính xác, chỉ ra các phần cụ thể trong bài nộp của bạn..."></textarea>
+                        <span asp-validation-for="Input.AppealReason" class="text-danger small"></span>
+                    </div>
+
+                    <div class="text-end mt-auto pt-3 border-top">
+                        @{
+                            bool isProcessing = Model.Appeals.Any(a => a.StatusCode?.ToUpperInvariant() == "PROCESSING");
+                        }
+                        <button type="button"
+                                onclick="history.back()"
+                                class="btn btn-outline-secondary me-2 px-4 rounded-pill">
+                            Hủy
+                        </button>
+                        <button type="submit" class="btn btn-danger px-5 rounded-pill shadow fw-bold" @(isProcessing ? "disabled" : "")>
+                            <i class="bi bi-send-fill me-2"></i>Gửi Khiếu Nại
+                        </button>
+                        @if (isProcessing)
+                        {
+                            <div class="text-danger small mt-2 d-block text-end w-100">
+                                Bạn đang có khiếu nại đang chờ xử lý. Vui lòng chờ kết quả trước khi gửi khiếu nại mới.
+                            </div>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="appeal-card p-4 h-100 bg-white">
+                <h5 class="fw-bold mb-4 border-bottom pb-3">Các Đơn Khiếu Nại Của Bạn</h5>
+
+                @if (Model.Appeals.Any())
+                {
+                    <div class="timeline mt-3">
+                        @foreach (var appeal in Model.Appeals)
+                        {
+                            var latestEvent = appeal.Events
+                            .OrderByDescending(e => e.EventAt)
+                            .FirstOrDefault();
+
+                            <div class="timeline-item @Model.GetTimelineClass(appeal.StatusCode)">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <h6 class="fw-bold mb-0 small">
+                                        @(string.IsNullOrWhiteSpace(appeal.TargetScoreComponent)
+                                                                        ? "Sự Cố Điểm"
+                                                                        : appeal.TargetScoreComponent)
+                            </h6>
+                            <span class="badge @Model.GetBadgeClass(appeal.StatusCode) rounded-pill">
+                                @Model.GetStatusText(appeal.StatusCode)
+                            </span>
+                        </div>
+
+                                <p class="text-muted small mb-2">
+                                    <i class="bi bi-clock me-1"></i>
+                                    Đã nộp @Model.GetRelativeTime(appeal.SubmittedAt)
+                                </p>
+
+                                <div class="bg-light p-3 rounded-3 shadow-sm small border mb-2">
+                                    <strong class="d-block mb-1 text-dark">
+                                        <i class="bi bi-pencil-square me-1"></i>Lý do:
+                                    </strong>
+                                    <span class="text-muted">@appeal.AppealReason</span>
+                                </div>
+
+                        @if (!string.IsNullOrWhiteSpace(appeal.ResolutionSummary))
+                                {
+                                    <div class="bg-light p-3 rounded-3 shadow-sm small border mb-2">
+                                        <strong class="d-block mb-1 text-dark">
+                                            <i class="bi bi-check2-circle text-success me-1"></i>Tóm tắt Giải Quyết:
+                                        </strong>
+                                        <span class="text-muted">@appeal.ResolutionSummary</span>
+                                    </div>
+                                }
+                                else if (latestEvent != null && !string.IsNullOrWhiteSpace(latestEvent.EventNote))
+                                {
+                                    <div class="bg-light p-3 rounded-3 shadow-sm small border mb-2">
+                                        <strong class="d-block mb-1 text-dark">
+                                            <i class="bi bi-clock-history me-1"></i>Cập nhật mới nhất:
+                                        </strong>
+                                        <span class="text-muted">@latestEvent.EventNote</span>
+                                    </div>
+                                }
+
+                                <div class="small text-muted">
+                                    <div><strong>Mã Khiếu Nại:</strong> @appeal.AppealCaseId</div>
+                                    <div><strong>Điểm Khiếu Nại:</strong> @appeal.OldFinalScore.ToString("0.##")</div>
+                                    @if (appeal.OldRankNumber.HasValue)
+                                    {
+                                        <div><strong>Rank Khiếu Nại:</strong> @appeal.OldRankNumber.Value</div>
+                                    }
+                                    @if (appeal.StatusCode?.ToUpperInvariant() == "PROCESSED" && appeal.OfficialScoreValue.HasValue)
+                                    {
+                                        <div class="mt-1"><strong>Điểm Chính Thức Mới:</strong> @appeal.OfficialScoreValue.Value.ToString("0.##")</div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-1 d-block mb-3"></i>
+                        <p class="mb-0">Bạn chưa gửi đơn khiếu nại nào cho cuộc thi này.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

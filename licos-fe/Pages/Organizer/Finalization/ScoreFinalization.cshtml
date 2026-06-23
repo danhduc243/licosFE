@@ -1,0 +1,990 @@
+﻿@page "{competitionId:guid}"
+@model licos_fe.Pages.Organizer.Finalization.ScoreFinalizationModel
+
+@{
+    ViewData["Title"] = "Chốt Điểm Và Bảng Xếp Hạng";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+    var isLocked = Model.Data.Competition.IsPublished;
+
+    var mode = Model.Data.Competition.EvaluationModeCode;
+
+    var useJudge = mode == "WEIGHTED" || mode == "ORGANIZER_ONLY";
+    var useLike  = mode == "WEIGHTED" || mode == "LIKE_ONLY";
+
+    var canFinalize =
+    (!useLike || Model.Data.Validation.IsVotingClosed)
+    && Model.Data.Validation.HasSubmissions
+    && (!useJudge || Model.Data.Validation.AllGraded);
+    
+    var allChecked = canFinalize;
+}
+
+@section Styles {
+    <style>
+        /* ── Header ── */
+        .fn-header {
+            background: linear-gradient(135deg, #0f2744 0%, #0c3b6b 60%, #0f4d8a 100%);
+            border-radius: 12px;
+            padding: 2rem 2rem 1.75rem;
+            margin-bottom: 1.5rem;
+            color: #fff;
+        }
+
+        .fn-breadcrumb {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 0.5rem;
+        }
+
+            .fn-breadcrumb a {
+                color: rgba(255,255,255,0.5);
+                text-decoration: none;
+            }
+
+                .fn-breadcrumb a:hover {
+                    color: rgba(255,255,255,0.85);
+                }
+
+        .fn-breadcrumb-sep {
+            margin: 0 6px;
+            opacity: 0.4;
+        }
+
+        .fn-breadcrumb-current {
+            color: rgba(255,255,255,0.9);
+            font-weight: 500;
+        }
+
+        .fn-header h1 {
+            font-size: 26px;
+            font-weight: 500;
+            color: #fff;
+            margin-bottom: 0.4rem;
+        }
+
+        .fn-header p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+            margin: 0;
+        }
+
+        /* ── Grid layout ── */
+        .fn-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        /* ── Cards ── */
+        .fn-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .fn-card-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: 1rem;
+        }
+
+        /* ── Info rows ── */
+        .fn-info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 0.5px solid rgba(0,0,0,0.06);
+            font-size: 13px;
+        }
+
+            .fn-info-row:last-child {
+                border-bottom: none;
+            }
+
+        .fn-info-label {
+            color: #6b7280;
+        }
+
+        .fn-info-val {
+            font-weight: 500;
+            color: #111;
+        }
+
+            .fn-info-val.blue {
+                color: #185fa5;
+            }
+
+            .fn-info-val.green {
+                color: #3b6d11;
+            }
+
+            .fn-info-val.red {
+                color: #a32d2d;
+            }
+
+            .fn-info-val.amber {
+                color: #854f0b;
+            }
+
+        /* Status badge */
+        .fn-status-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 500;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: #e6f1fb;
+            color: #0c447c;
+        }
+
+        /* Weight bars */
+        .fn-weight-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+            .fn-weight-row:last-child {
+                margin-bottom: 0;
+            }
+
+        .fn-weight-label {
+            color: #6b7280;
+            width: 130px;
+            flex-shrink: 0;
+        }
+
+        .fn-weight-bar-bg {
+            flex: 1;
+            height: 6px;
+            background: rgba(0,0,0,0.07);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .fn-weight-bar {
+            height: 100%;
+            border-radius: 99px;
+        }
+
+            .fn-weight-bar.blue {
+                background: #185fa5;
+            }
+
+            .fn-weight-bar.green {
+                background: #3b6d11;
+            }
+
+        .fn-weight-pct {
+            font-weight: 500;
+            font-size: 13px;
+            width: 36px;
+            text-align: right;
+        }
+
+            .fn-weight-pct.blue {
+                color: #185fa5;
+            }
+
+            .fn-weight-pct.green {
+                color: #3b6d11;
+            }
+
+        /* ── Checklist card ── */
+        .fn-check-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 12px;
+        }
+
+            .fn-check-card.all-ok {
+                border-color: rgba(59,109,17,0.3);
+                background: #f9fdf6;
+            }
+
+            .fn-check-card.has-issue {
+                border-color: rgba(163,45,45,0.25);
+                background: #fef9f9;
+            }
+
+        .fn-check-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 0.5px solid rgba(0,0,0,0.06);
+            font-size: 13px;
+        }
+
+            .fn-check-item:last-child {
+                border-bottom: none;
+            }
+
+        .fn-check-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 13px;
+        }
+
+            .fn-check-icon.ok {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+            .fn-check-icon.fail {
+                background: #fcebeb;
+                color: #a32d2d;
+            }
+
+        .fn-check-label {
+            color: #374151;
+            flex: 1;
+        }
+
+        .fn-check-status {
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+            .fn-check-status.ok {
+                color: #3b6d11;
+            }
+
+            .fn-check-status.fail {
+                color: #a32d2d;
+            }
+
+        /* ── Preview table card ── */
+        .fn-table-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .fn-table-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.25rem;
+            border-bottom: 0.5px solid rgba(0,0,0,0.07);
+        }
+
+            .fn-table-card-header h3 {
+                font-size: 13px;
+                font-weight: 500;
+                color: #6b7280;
+                text-transform: uppercase;
+                letter-spacing: 0.07em;
+                margin: 0;
+            }
+
+        .fn-table-scroll {
+            overflow-x: auto;
+        }
+
+        .fn-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+            .fn-table thead th {
+                font-size: 11px;
+                font-weight: 500;
+                text-transform: uppercase;
+                letter-spacing: 0.07em;
+                color: #9ca3af;
+                padding: 10px 16px;
+                border-bottom: 0.5px solid rgba(0,0,0,0.07);
+                background: #f9f9f8;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+                .fn-table thead th.right {
+                    text-align: right;
+                }
+
+            .fn-table tbody tr {
+                border-bottom: 0.5px solid rgba(0,0,0,0.06);
+                transition: background .12s;
+            }
+
+                .fn-table tbody tr:last-child {
+                    border-bottom: none;
+                }
+
+                .fn-table tbody tr:hover {
+                    background: #f9f9f8;
+                }
+
+            .fn-table tbody td {
+                padding: 11px 16px;
+                font-size: 13px;
+                color: #111;
+                vertical-align: middle;
+            }
+
+                .fn-table tbody td.right {
+                    text-align: right;
+                }
+
+                .fn-table tbody td.muted {
+                    color: #6b7280;
+                }
+
+        .fn-judge-score {
+            font-weight: 500;
+            color: #185fa5;
+        }
+
+        .fn-like-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            padding: 2px 9px;
+            border-radius: 20px;
+            background: #faeeda;
+            color: #633806;
+            font-weight: 500;
+        }
+
+        /* ── Action card ── */
+        .fn-action-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 1.75rem;
+            text-align: center;
+        }
+
+            .fn-action-card.ready {
+                border-color: rgba(59,109,17,0.35);
+                background: #f9fdf6;
+            }
+
+            .fn-action-card.not-ready {
+                border-color: rgba(0,0,0,0.08);
+                background: #fafafa;
+            }
+
+        .fn-action-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            margin: 0 auto 1rem;
+        }
+
+            .fn-action-icon.green {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+            .fn-action-icon.gray {
+                background: #f1efea;
+                color: #888780;
+            }
+
+        .fn-action-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #111;
+            margin-bottom: 6px;
+        }
+
+        .fn-action-desc {
+            font-size: 13px;
+            color: #6b7280;
+            margin-bottom: 1.25rem;
+            max-width: 380px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .fn-btn-finalize {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            background: #1a6b3c;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 28px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-finalize:hover:not(:disabled) {
+                background: #155730;
+            }
+
+            .fn-btn-finalize:disabled {
+                background: #d1d5db;
+                color: #9ca3af;
+                cursor: not-allowed;
+            }
+
+        /* ── Modal ── */
+        .fn-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 1040;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+            .fn-modal-backdrop.open {
+                display: flex;
+            }
+
+        .fn-modal {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 480px;
+            overflow: hidden;
+        }
+
+        .fn-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.25rem;
+            border-bottom: 0.5px solid rgba(0,0,0,0.08);
+        }
+
+            .fn-modal-header h3 {
+                font-size: 15px;
+                font-weight: 500;
+                color: #111;
+                margin: 0;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+        .fn-modal-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #6b7280;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+            .fn-modal-close:hover {
+                background: #f3f4f6;
+            }
+
+        .fn-modal-body {
+            padding: 1.25rem;
+        }
+
+        .fn-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 1rem 1.25rem;
+            border-top: 0.5px solid rgba(0,0,0,0.08);
+        }
+
+        .fn-warn-box {
+            background: #fef2f2;
+            border: 0.5px solid rgba(163,45,45,0.25);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #7f1d1d;
+        }
+
+        .fn-warn-label {
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: #a32d2d;
+            margin-bottom: 4px;
+        }
+
+        .fn-confirm-text {
+            font-size: 13px;
+            color: #374151;
+            line-height: 1.6;
+        }
+
+        .fn-btn-cancel {
+            font-size: 13px;
+            color: #6b7280;
+            background: #f3f4f6;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 8px 18px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-cancel:hover {
+                background: #e5e7eb;
+            }
+
+        .fn-btn-confirm {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #fff;
+            background: #a32d2d;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 20px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-confirm:hover {
+                background: #7f1d1d;
+            }
+
+        @@media (max-width: 640px) {
+            .fn-grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Alert */
+        .fade-in-alert {
+            animation: fadeSlideIn .35s ease-out;
+        }
+
+        @@keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        @@media (max-width: 640px) {
+            .sl-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .sl-toolbar {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+        }
+
+        .fn-judge-progress {
+            font-size: 12px;
+            font-weight: 500;
+            padding: 2px 8px;
+            border-radius: 20px;
+            background: #eef2ff;
+            color: #3730a3;
+        }
+
+    </style>
+}
+
+<!-- ── Header ── -->
+<div class="fn-header">
+    <div class="fn-breadcrumb">
+        <a asp-page="/Competitions/Browse">Cuộc thi</a>
+        <span class="fn-breadcrumb-sep">/</span>
+        <span class="fn-breadcrumb-current">Chốt điểm & xếp hạng</span>
+    </div>
+    <h1>Chốt điểm & xếp hạng</h1>
+    <p>
+        Tổng hợp điểm từ giám khảo và lượt thích để tính toán bảng xếp hạng cuối cùng.
+    </p>
+</div>
+<!-- ── Alerts ── -->
+@if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span class="fw-medium">@Model.SuccessMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span class="fw-medium">@Model.ErrorMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+<!-- ── Top 2-col grid ── -->
+<div class="fn-grid-2">
+
+    <!-- Competition info -->
+    <div class="fn-card">
+        <div class="fn-card-title">Thông tin cuộc thi</div>
+
+        <div class="fn-info-row">
+            <span class="fn-info-label">Trạng thái</span>
+            <span class="fn-status-badge">@Model.Data.Competition.StatusCode</span>
+        </div>
+        @* <div class="fn-info-row">
+            <span class="fn-info-label">Đóng bình chọn</span>
+            <span class="fn-info-val">@(Model.Data.Competition.VotingCloseAt?.ToString("dd/MM/yyyy") ?? "—")</span>
+        </div> *@
+        @if (Model.Data.Competition.EvaluationModeCode == "WEIGHTED"
+                || Model.Data.Competition.EvaluationModeCode == "LIKE_ONLY")
+        {
+            <div class="fn-info-row">
+                <span class="fn-info-label">Đóng bình chọn</span>
+                <span class="fn-info-val">
+                    @(Model.Data.Competition.VotingCloseAt.HasValue
+                                    ? Model.Data.Competition.VotingCloseAt.Value.ToString("dd/MM/yyyy")
+                                    : "Chưa cấu hình")
+                </span>
+            </div>
+        }
+
+        <div style="margin-top:1rem; margin-bottom:8px; font-size:12px; font-weight:500; color:#6b7280; text-transform:uppercase; letter-spacing:.06em;">
+            Tỷ trọng chấm điểm
+        </div>
+
+        <div class="fn-weight-row">
+            <span class="fn-weight-label">Giám khảo</span>
+            <div class="fn-weight-bar-bg">
+                <div class="fn-weight-bar blue" style="width:@Model.Data.Competition.OrganizerWeightPct%"></div>
+            </div>
+            <span class="fn-weight-pct blue">@Model.Data.Competition.OrganizerWeightPct%</span>
+        </div>
+        <div class="fn-weight-row">
+            <span class="fn-weight-label">Lượt thích</span>
+            <div class="fn-weight-bar-bg">
+                <div class="fn-weight-bar green" style="width:@Model.Data.Competition.LikeWeightPct%"></div>
+            </div>
+            <span class="fn-weight-pct green">@Model.Data.Competition.LikeWeightPct%</span>
+        </div>
+        <div style="margin-top:6px; font-size:12px; color:#6b7280;">
+            @if (mode == "ORGANIZER_ONLY")
+            {
+                <span>Chỉ sử dụng điểm giám khảo</span>
+            }
+            else if (mode == "LIKE_ONLY")
+            {
+                <span>Chỉ sử dụng lượt thích</span>
+            }
+            else
+            {
+                <span>Kết hợp giám khảo & lượt thích</span>
+            }
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="fn-card">
+        <div class="fn-card-title">Tổng quan bài dự thi</div>
+
+        <div class="fn-info-row">
+            <span class="fn-info-label">Tổng bài dự thi</span>
+            <span class="fn-info-val">@Model.Data.Summary.TotalSubmissions</span>
+        </div>
+        @if (useJudge)
+        {
+            <div class="fn-info-row">
+                <span class="fn-info-label">Đã chấm điểm</span>
+                <span class="fn-info-val green">@Model.Data.Summary.GradedCount</span>
+            </div>
+            <div class="fn-info-row">
+                <span class="fn-info-label">Chưa chấm điểm</span>
+                <span class="fn-info-val @(Model.Data.Summary.UngradedCount > 0 ? "red" : "green")">
+                    @Model.Data.Summary.UngradedCount
+                </span>
+            </div>
+        }
+        else
+        {
+            <div class="fn-info-row">
+                <span class="fn-info-label">Trạng thái</span>
+                <span class="fn-info-val blue">Không sử dụng chấm điểm</span>
+            </div>
+        }
+    </div>
+
+</div>
+
+<!-- ── Checklist ── -->
+<div class="fn-check-card @(allChecked ? "all-ok" : "has-issue")">
+    <div class="fn-card-title" style="margin-bottom:.75rem;">
+        @if (allChecked)
+        {
+            <span style="color:#3b6d11;">Danh sách kiểm tra — Sẵn sàng hoàn tất</span>
+        }
+        else
+        {
+            <span style="color:#a32d2d;">Danh sách kiểm tra — Chưa đủ điều kiện</span>
+        }
+    </div>
+
+    @{
+        var checks = new List<(bool ok, string okLabel, string failLabel)>();
+
+        if (useLike)
+        {
+            if (!Model.Data.Competition.VotingCloseAt.HasValue)
+            {
+                checks.Add((
+                false,
+                "",
+                "Chưa cấu hình thời gian bình chọn"
+                ));
+            }
+            else
+            {
+                checks.Add((
+                Model.Data.Validation.IsVotingClosed,
+                "Đã đóng bình chọn",
+                "Bình chọn vẫn đang mở"
+                ));
+            }
+        }
+
+        checks.Add((
+        Model.Data.Validation.HasSubmissions,
+        "Có bài dự thi",
+        "Chưa có bài dự thi nào"
+        ));
+
+        if (useJudge)
+        {
+            checks.Add((
+            Model.Data.Validation.AllGraded,
+            $"Đã chấm đủ ({Model.Data.Validation.GradedSubmissions}/{Model.Data.Validation.TotalSubmissions})",
+            $"Chưa chấm đủ ({Model.Data.Validation.GradedSubmissions}/{Model.Data.Validation.TotalSubmissions})"
+            ));
+        }
+    }
+
+    @foreach (var (ok, okLabel, failLabel) in checks)
+    {
+        <div class="fn-check-item">
+            <div class="fn-check-icon @(ok ? "ok" : "fail")">
+                <i class="bi @(ok ? "bi-check-lg" : "bi-x-lg")" style="font-size:12px;"></i>
+            </div>
+            <span class="fn-check-label">@(ok? okLabel : failLabel)</span>
+            <span class="fn-check-status @(ok ? "ok" : "fail")">
+                @(ok ? "Đạt" : "Chưa đạt")
+            </span>
+        </div>
+    }
+</div>
+
+<!-- ── Preview table ── -->
+<div class="fn-table-card">
+    <div class="fn-table-card-header">
+        <h3>Tổng hợp điểm bài dự thi</h3>
+        <span style="font-size:12px;color:#9ca3af;">@Model.Data.Preview.Count() bài</span>
+    </div>
+    <div class="fn-table-scroll">
+        <table class="fn-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>@(Model.Data.Competition.ParticipationModeCode == "TEAM" ? "Tên đội" : "Tên cá nhân")</th>
+                    @if (useJudge)
+                    {
+                        <th class="right">Điểm giám khảo</th>
+                        <th class="right">Tiến độ chấm</th>
+                    }
+                    @if (useLike)
+                    {
+                        <th class="right">Lượt thích</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int rowIdx = 1;
+                }
+                @foreach (var item in Model.Data.Preview)
+                {
+                    <tr>
+                        <td class="muted">@rowIdx</td>
+                        <td>@item.DisplayName</td>
+                        @if (useJudge)
+                        {
+                            <td class="right">
+                                <span class="fn-judge-score">@item.JudgeScore.ToString("0.00")</span>
+                            </td>
+                            <td class="right">
+                                <span class="fn-judge-progress">
+                                    @item.JudgeCount / @Model.Data.Validation.RequiredJudgeCount
+                                </span>
+                            </td>
+                        }
+                        @if (useLike)
+                        {
+                            <td class="right">
+                                <span class="fn-like-pill">
+                                    <i class="bi bi-heart-fill" style="font-size:10px;"></i>
+                                    @item.LikeCount
+                                </span>
+                            </td>
+                        }
+                    </tr>
+                    rowIdx++;
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ── Action card ── -->
+<div class="fn-action-card @(isLocked ? "not-ready" : (canFinalize ? "ready" : "not-ready"))">
+    <div class="fn-action-icon @(isLocked ? "gray" : (canFinalize ? "green" : "gray"))">
+        <i class="bi @(canFinalize ? "bi-check-circle" : "bi-hourglass-split")" style="font-size:22px;"></i>
+    </div>
+    <div class="fn-action-title">
+        @if (isLocked)
+        {
+            <span>Đã publish kết quả</span>
+        }
+        else if (canFinalize)
+        {
+            <span>Sẵn sàng hoàn tất</span>
+        }
+        else
+        {
+            <span>Chưa đủ điều kiện</span>
+        }
+    </div>
+    <div class="fn-action-desc">
+        @if (isLocked)
+        {
+            <div class="fn-warn-box">
+                <div class="fn-warn-label">Đã khóa</div>
+                Kết quả đã được publish. Không thể thực hiện hoàn tất chấm điểm và xếp hạng.
+            </div>
+        }
+        else if (canFinalize)
+        {
+            <span>Tất cả điều kiện đã đạt. Bạn có thể hoàn tất chấm điểm và xếp hạng ngay bây giờ.</span>
+        }
+        else
+        {
+            <span>Vui lòng hoàn thành các mục trong danh sách kiểm tra trước khi hoàn tất chấm điểm và xếp hạng.</span>
+        }
+    </div>
+
+    <form id="finalizeForm" method="post" asp-page-handler="Finalize">
+        <input type="hidden" asp-for="CompetitionId" />
+        <button id="btnFinalize" type="button"
+                class="fn-btn-finalize"
+                @((canFinalize && !isLocked) ? "" : "disabled")>
+            <i class="bi bi-check-circle" style="font-size:16px;"></i>
+            Hoàn tất chấm điểm và xếp hạng
+        </button>
+    </form>
+</div>
+
+<!-- ── Confirm modal ── -->
+<div class="fn-modal-backdrop" id="fnModalBackdrop">
+    <div class="fn-modal">
+        <div class="fn-modal-header">
+            <h3>
+                <i class="bi bi-exclamation-triangle-fill" style="font-size:16px;color:#a32d2d;"></i>
+                Xác nhận hoàn tất
+            </h3>
+            <button class="fn-modal-close" onclick="closeModal()">&#x2715;</button>
+        </div>
+        <div class="fn-modal-body">
+            <div class="fn-warn-box">
+                <div class="fn-warn-label">Cảnh báo</div>
+                Hành động này <strong>không thể hoàn tác</strong> sau khi xác nhận.
+            </div>
+            <p class="fn-confirm-text">
+                Bạn có chắc chắn muốn hoàn tất chấm điểm và xếp hạng này không?
+                Sau khi hoàn tất, kết quả sẽ được chốt và không thể chỉnh sửa thêm.
+            </p>
+        </div>
+        <div class="fn-modal-footer">
+            <button class="fn-btn-cancel" onclick="closeModal()">Hủy bỏ</button>
+            <button class="fn-btn-confirm" id="confirmFinalizeBtn">
+                <i class="bi bi-check2-circle" style="font-size:14px;"></i>
+                Đồng ý hoàn tất
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const btnFinalize     = document.getElementById('btnFinalize');
+        const confirmBtn      = document.getElementById('confirmFinalizeBtn');
+        const form            = document.getElementById('finalizeForm');
+        const backdrop        = document.getElementById('fnModalBackdrop');
+
+        if (btnFinalize && !btnFinalize.disabled) {
+            btnFinalize.addEventListener('click', openModal);
+        }
+
+        confirmBtn.addEventListener('click', function () {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="bi bi-hourglass-split" style="font-size:14px;"></i> Đang xử lý...';
+            form.submit();
+        });
+
+        backdrop.addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        function openModal()  { backdrop.classList.add('open');    document.body.style.overflow = 'hidden'; }
+        function closeModal() { backdrop.classList.remove('open'); document.body.style.overflow = ''; }
+
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.classList.remove('show');
+                el.classList.add('hide');
+            });
+        }, 5000);
+    </script>
+}

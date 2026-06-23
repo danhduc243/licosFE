@@ -1,0 +1,13 @@
+@page
+@model licos_fe.Pages.Auth.PendingModel
+@{
+    ViewData["Title"] = "Chờ Phê Duyệt";
+}
+
+<h2>Yêu Cầu Đã Được Gửi</h2>
+
+<p>@Model.Message</p>
+
+<div style="margin-top:16px;">
+    <a class="btn btn-primary" href="/Auth/Login">Quay lại Đăng nhập</a>
+</div>

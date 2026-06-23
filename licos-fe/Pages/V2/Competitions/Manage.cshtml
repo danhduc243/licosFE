@@ -1,0 +1,324 @@
+@page "{id:guid}"
+@model licos_fe.Pages.V2.Competitions.ManageModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Quản lý cuộc thi";
+    ViewData["RoleBadge"] = "ORGANIZER";
+    ViewData["ActivePage"] = "CompetitionsIndex";
+    ViewData["CompetitionId"] = Model.Competition?.CompetitionId;
+
+    var competition = Model.Competition;
+    var currentStatusCode = competition?.StatusCode ?? "UNKNOWN";
+    var effectiveStatusCode = Model.EffectiveStatusCode;
+    var statusClass = effectiveStatusCode switch
+    {
+        "DRAFT" => "text-bg-warning",
+        "PENDING_MENTOR_REVIEW" => "text-bg-info",
+        "REGISTRATION_OPEN" => "text-bg-success",
+        "SUBMISSION_OPEN" => "text-bg-primary",
+        "JUDGING" => "text-bg-dark",
+        "AWARDING" => "text-bg-warning",
+        "AWARDED" => "text-bg-success",
+        "RESULTS_PUBLISHED" => "text-bg-secondary",
+        "APPEAL_OPEN" => "text-bg-secondary",
+        "CANCELLED" => "text-bg-danger",
+        "CLOSED" => "text-bg-secondary",
+        _ => "text-bg-light"
+    };
+
+    var isPaused = string.Equals(currentStatusCode, "PAUSED", StringComparison.OrdinalIgnoreCase);
+    var isDraftStatus = string.Equals(currentStatusCode, "DRAFT", StringComparison.OrdinalIgnoreCase);
+    var isPendingMentorReviewStatus = string.Equals(currentStatusCode, "PENDING_MENTOR_REVIEW", StringComparison.OrdinalIgnoreCase);
+    var isPublicDetailLocked = isDraftStatus || isPendingMentorReviewStatus;
+    var hasMentorFeedback = !string.IsNullOrWhiteSpace(competition?.MentorReviewNote)
+        || !string.IsNullOrWhiteSpace(competition?.PauseReason);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-org-competition.css" asp-append-version="true" />
+}
+
+@if (competition is null)
+{
+    <div class="alert alert-warning">Không tìm thấy cuộc thi.</div>
+}
+else
+{
+    <div class="v2-org-shell v2-org-manage-shell">
+        @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+        {
+            <div class="alert alert-success">@Model.FlashSuccess</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+        {
+            <div class="alert alert-warning">@Model.FlashError</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+
+        @if (hasMentorFeedback)
+        {
+            <div class="alert alert-warning v2-org-mentor-feedback-card">
+                <h6 class="fw-bold mb-2">Phản hồi từ mentor</h6>
+                @if (!string.IsNullOrWhiteSpace(competition.MentorReviewNote))
+                {
+                    <div class="mb-2">
+                        <div class="v2-org-feedback-label">Lý do mentor từ chối / phản hồi mentor</div>
+                        <div class="v2-org-preline">@competition.MentorReviewNote</div>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(competition.PauseReason))
+                {
+                    <div>
+                        <div class="v2-org-feedback-label">Ghi chú tạm dừng</div>
+                        <div class="v2-org-preline">@competition.PauseReason</div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="v2-org-card v2-org-manage-header mb-4">
+            <div class="v2-org-card-body">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-1 small">
+                                <li class="breadcrumb-item"><a asp-page="/V2/Organizer/Dashboard" class="text-decoration-none">Bảng điều khiển</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">Quản lý</li>
+                            </ol>
+                        </nav>
+                        <h2 class="fw-bold mb-1">@competition.Title</h2>
+                        <p class="text-muted mb-0">
+                            Mã cuộc thi: <strong>@competition.CompetitionCode</strong>
+                            · Cập nhật: @TimeZoneDateTimeHelper.Format(competition.UpdatedAt, Model.UserTimeZoneId)
+                            · Múi giờ: @Model.UserTimeZoneId
+                        </p>
+                        @if (isPaused)
+                        {
+                            <div class="small text-muted mt-1">
+                                Trạng thái hiện tại là <code>PAUSED</code>, trạng thái hiệu lực để đánh giá policy là <code>@effectiveStatusCode</code>.
+                            </div>
+                        }
+                    </div>
+
+                    <div class="d-flex flex-column align-items-end gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                            <span class="badge @statusClass px-3 py-2">@CompetitionLocalizationHelper.TranslateStatus(effectiveStatusCode)</span>
+                            @if (isPublicDetailLocked)
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-secondary shadow-sm"
+                                        disabled
+                                        title="Cuộc thi ở trạng thái DRAFT hoặc PENDING_MENTOR_REVIEW nên chưa xem được trang công khai.">
+                                    <i class="bi bi-eye me-1"></i> Xem trang công khai
+                                </button>
+                            }
+                            else
+                            {
+                                <a asp-page="/V2/Competitions/Detail" asp-route-id="@competition.CompetitionId" class="btn btn-outline-secondary shadow-sm">
+                                    <i class="bi bi-eye me-1"></i> Xem trang công khai
+                                </a>
+                            }
+                            <form method="post" asp-page-handler="Delete" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa/hủy cuộc thi này?');">
+                                <button type="submit" class="btn btn-outline-danger shadow-sm">
+                                    <i class="bi bi-trash3 me-1"></i> Xóa/Hủy
+                                </button>
+                            </form>
+                            <form method="post" asp-page-handler="SubmitReview" class="d-inline">
+                                <button type="submit"
+                                        class="btn btn-success fw-semibold shadow-sm"
+                                        disabled="@(!Model.IsRequestPublishEnabled)"
+                                        title="@(Model.IsRequestPublishEnabled ? null : Model.RequestPublishHint)">
+                                    <i class="bi bi-send me-1"></i> Yêu cầu duyệt xuất bản
+                                </button>
+                            </form>
+                        </div>
+                        @if (!Model.IsRequestPublishEnabled)
+                        {
+                            <small class="text-muted text-end">@Model.RequestPublishHint</small>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-5 v2-org-manage-grid">
+            <div class="col-md-6 col-lg-4">
+                <a href="/V2/Competitions/Manage/@competition.CompetitionId/Settings" class="text-decoration-none text-dark d-block h-100">
+                    <div class="v2-org-control-card h-100">
+                        <div class="icon bg-primary-subtle text-primary"><i class="bi bi-info-square"></i></div>
+                        <h6>Thông tin chung &amp; thể lệ</h6>
+                        <p>Cập nhật mô tả cuộc thi, thể lệ, chế độ tham gia và cấu hình chấm điểm.</p>
+                        <div class="v2-org-card-cta text-primary">Sửa thông tin cơ bản <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                @if (Model.IsParticipantsManagementEnabled)
+                {
+                    <a asp-page="/V2/Competitions/Participants" asp-route-competitionId="@competition.CompetitionId" class="text-decoration-none text-dark d-block h-100">
+                        <div class="v2-org-control-card h-100">
+                            <div class="icon bg-success-subtle text-success"><i class="bi bi-people"></i></div>
+                            <h6>Quản lý người tham gia</h6>
+                            <p>Xem người tham gia, xử lý loại thành viên/đội và theo dõi trạng thái đăng ký.</p>
+                            <div class="v2-org-card-cta text-success">Quản lý người tham gia <i class="bi bi-arrow-right"></i></div>
+                        </div>
+                    </a>
+                }
+                else
+                {
+                    <div class="v2-org-control-card v2-org-control-card-disabled h-100" aria-disabled="true">
+                        <div class="icon bg-success-subtle text-success"><i class="bi bi-people"></i></div>
+                        <h6>Quản lý người tham gia</h6>
+                        <p>Xem người tham gia, xử lý loại thành viên/đội và theo dõi trạng thái đăng ký.</p>
+                        <div class="v2-org-card-cta text-muted">Không khả dụng</div>
+                        <small class="text-muted mt-2 d-block">@Model.ParticipantsManagementHint</small>
+                    </div>
+                }
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                @if (Model.IsSubmissionScoringEnabled)
+                {
+                    <a asp-page="/Organizer/Submission/List" asp-route-competitionId="@competition.CompetitionId" class="text-decoration-none text-dark d-block h-100">
+                        <div class="v2-org-control-card h-100">
+                        <div class="icon bg-danger-subtle text-danger"><i class="bi bi-clipboard2-check"></i></div>
+                        <h6>Chấm điểm bài nộp</h6>
+                        <p>Mở màn hình chấm điểm để xem danh sách bài nộp và thực hiện chấm điểm.</p>
+                        <div class="v2-org-card-cta text-danger">Mở trang chấm điểm <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+                }
+                else
+                {
+                    <div class="v2-org-control-card v2-org-control-card-disabled h-100" aria-disabled="true">
+                        <div class="icon bg-secondary-subtle text-secondary"><i class="bi bi-clipboard2-check"></i></div>
+                        <h6>Chấm điểm bài nộp</h6>
+                        <p>Mở màn hình chấm điểm để xem danh sách bài nộp và thực hiện chấm điểm.</p>
+                        <div class="v2-org-card-cta text-muted">Không khả dụng</div>
+                        <small class="text-muted mt-2 d-block">@Model.SubmissionScoringHint</small>
+                    </div>
+                }
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <a asp-page="/Competitions/PrizeManagement" asp-route-id="@competition.CompetitionId" class="text-decoration-none text-dark d-block h-100">
+                    <div class="v2-org-control-card h-100">
+                        <div class="icon bg-warning-subtle text-warning"><i class="bi bi-trophy"></i></div>
+                        <h6>Cơ cấu giải thưởng</h6>
+                        <p>Thiết lập tier giải thưởng, giá trị tiền thưởng và điều kiện trao giải.</p>
+                        <div class="v2-org-card-cta text-warning">Cấu hình giải thưởng <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <a asp-page="/Competitions/MediaGallery" asp-route-id="@competition.CompetitionId" class="text-decoration-none text-dark d-block h-100">
+                    <div class="v2-org-control-card h-100">
+                        <div class="icon bg-info-subtle text-info"><i class="bi bi-images"></i></div>
+                        <h6>Kho media</h6>
+                        <p>Quản lý ảnh/video mô tả cuộc thi và nội dung truyền thông liên quan.</p>
+                        <div class="v2-org-card-cta text-info">Mở thư viện media <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <a href="/V2/Competitions/Manage/@competition.CompetitionId/Settings#timeline" class="text-decoration-none text-dark d-block h-100">
+                    <div class="v2-org-control-card h-100">
+                        <div class="icon bg-secondary-subtle text-secondary"><i class="bi bi-calendar-range"></i></div>
+                        <h6>Lịch trình &amp; hạn chót</h6>
+                        <p>Điều chỉnh lịch đăng ký, nộp bài, bình chọn, công bố kết quả và cửa sổ khiếu nại.</p>
+                        <div class="v2-org-card-cta text-secondary">Thiết lập lịch trình <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <a asp-page="/Organizer/Certificates/Template" asp-route-competitionId="@competition.CompetitionId" class="text-decoration-none text-dark d-block h-100">
+                    <div class="v2-org-control-card h-100">
+                        <div class="icon bg-dark-subtle text-dark"><i class="bi bi-patch-check"></i></div>
+                        <h6>Mẫu chứng chỉ</h6>
+                        <p>Thiết kế template chứng chỉ và map field để phát hành tự động.</p>
+                        <div class="v2-org-card-cta text-dark">Thiết kế chứng chỉ <i class="bi bi-arrow-right"></i></div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <div class="v2-org-card v2-org-finalization-card">
+            <div class="v2-org-card-body">
+                <h5 class="fw-bold text-danger mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Giai đoạn chốt kết quả
+                </h5>
+                <p class="text-muted mb-3">
+                    Khi cuộc thi đủ điều kiện, bạn có thể bắt đầu giai đoạn chốt kết quả để chốt kết quả và khóa nộp bài.
+                </p>
+
+                @if (Model.IsFinalizationEnabled)
+                {
+                    <a asp-page="/Organizer/Finalization/CompetitionFinalization"
+                       asp-route-competitionId="@competition.CompetitionId"
+                       class="btn btn-outline-danger">
+                        Bắt đầu giai đoạn chốt kết quả
+                    </a>
+                }
+                else
+                {
+                    <button class="btn btn-outline-danger" disabled>
+                        Bắt đầu giai đoạn chốt kết quả
+                    </button>
+                }
+
+                <small class="d-block text-muted mt-2">@Model.FinalizationHint</small>
+            </div>
+        </div>
+
+        <div class="v2-org-card v2-org-finalization-card mt-4">
+            <div class="v2-org-card-body">
+                <h5 class="fw-bold text-danger mb-3">
+                    <i class="bi bi-shield-exclamation me-2"></i>Force Close Appeals + Proceed
+                </h5>
+                <p class="text-muted mb-3">
+                    Chỉ sử dụng khi cần thiết. Hệ thống sẽ đóng cưỡng bức toàn bộ appeal chưa xử lý (REJECTED), ghi audit rõ lý do, rồi chạy chuyển tiếp trạng thái cho cuộc thi.
+                </p>
+
+                <form method="post" asp-page-handler="ForceCloseAppealsProceed" class="v2-org-force-close-form">
+                    <div class="mb-3">
+                        <label asp-for="ForceCloseAppealsReason" class="form-label fw-semibold">Lý do force close appeals</label>
+                        <textarea asp-for="ForceCloseAppealsReason"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="1000"
+                                  placeholder="Nhập lý do bắt buộc để ghi audit..."></textarea>
+                    </div>
+
+                    @if (Model.IsForceCloseAppealsEnabled)
+                    {
+                        <button type="submit"
+                                class="btn btn-danger"
+                                onclick="return confirm('Bạn chắc chắn muốn force close toàn bộ appeal chưa xử lý và chuyển tiếp trạng thái?');">
+                            Force close appeals + proceed
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="btn btn-danger"
+                                disabled
+                                title="@Model.ForceCloseAppealsHint">
+                            Force close appeals + proceed
+                        </button>
+                    }
+
+                    <small class="d-block text-muted mt-2">@Model.ForceCloseAppealsHint</small>
+                </form>
+            </div>
+        </div>
+    </div>
+}

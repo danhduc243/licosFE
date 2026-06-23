@@ -1,0 +1,852 @@
+@page "{id:guid}"
+@model licos_fe.Pages.V2.Competitions.DetailModel
+@using System.Linq
+@using System.Net.Http.Json
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Chi tiết cuộc thi";
+
+    var competition = Model.Competition;
+    var userTimeZoneId = Model.UserTimeZoneId;
+    var nowUtc = DateTime.UtcNow;
+
+    var statusBadgeClass = competition?.StatusCode?.ToUpperInvariant() switch
+    {
+        "CLOSED" => "bg-secondary",
+        "CANCELLED" => "bg-danger",
+        "AWARDED" => "bg-success",
+        "RESULTS_PUBLISHED" => "bg-info text-dark",
+        "OPEN" => "bg-success",
+        "DRAFT" => "bg-dark",
+        _ => "bg-warning text-dark"
+    };
+
+    var isPausedOrCancelled = string.Equals(competition?.StatusCode, "PAUSED", StringComparison.OrdinalIgnoreCase) || 
+                              string.Equals(competition?.StatusCode, "CANCELLED", StringComparison.OrdinalIgnoreCase);
+
+    var canRegisterNow = competition is not null
+        && nowUtc >= competition.RegistrationOpenAt
+        && nowUtc <= competition.RegistrationCloseAt
+        && !competition.IsUserRegistered
+        && !string.Equals(competition.UserRegistrationStatus, "DISQUALIFIED", StringComparison.OrdinalIgnoreCase)
+        && !isPausedOrCancelled;
+
+    var isTeamMode = string.Equals(competition?.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
+
+    var canUnregisterNow = competition is not null
+        && nowUtc <= competition.RegistrationCloseAt
+        && competition.IsUserRegistered
+        && !isTeamMode
+        && !isPausedOrCancelled;
+
+    var deadlinePassed = competition?.RegistrationCloseAt != null && nowUtc > competition.RegistrationCloseAt;
+    var isUserDisqualified = string.Equals(competition?.UserRegistrationStatus, "DISQUALIFIED", StringComparison.OrdinalIgnoreCase);
+    var isUserWithdrawn = string.Equals(competition?.UserRegistrationStatus, "WITHDRAWN", StringComparison.OrdinalIgnoreCase);
+
+    // Slot tracking for INDIVIDUAL mode
+    int? remainingSlots = null;
+    bool isWaitlistOpen = false;
+    if (!isTeamMode && competition?.MaxTeams > 0)
+    {
+        remainingSlots = competition.MaxTeams - (competition.ApprovedCount ?? 0);
+        isWaitlistOpen = remainingSlots <= 0;
+    }
+}
+
+<style>
+    .banner-img {
+        height: 300px;
+        object-fit: cover;
+        width: 100%;
+    }
+
+    .info-box {
+        background-color: #f8f9fa;
+        border-radius: 12px;
+        padding: 1.5rem;
+        border: 1px solid #e9ecef;
+    }
+
+    .gallery-img {
+        aspect-ratio: 16/9;
+        object-fit: cover;
+        border-radius: 8px;
+        width: 100%;
+    }
+
+    .nav-pills .nav-link {
+        border-radius: 50rem;
+        color: #495057;
+    }
+
+    .nav-pills .nav-link.active {
+        background-color: #0d6efd;
+        color: #fff;
+    }
+
+    .timeline {
+        list-style: none;
+        margin: 0;
+        padding-left: 1.5rem;
+        border-left: 2px solid rgba(13, 110, 253, 0.25);
+    }
+
+    .timeline li {
+        margin-bottom: 1.25rem;
+        position: relative;
+        padding-left: 1.25rem;
+    }
+
+    .timeline li::before {
+        content: "";
+        position: absolute;
+        left: -0.55rem;
+        top: 0.2rem;
+        width: 0.7rem;
+        height: 0.7rem;
+        border-radius: 50%;
+        background-color: #0d6efd;
+    }
+
+    .comment-card {
+        border-radius: 1rem;
+        background: #f8f9fa;
+    }
+
+    .v2-competition-detail-main {
+        padding-top: 0.5rem;
+    }
+
+    .v2-competition-tabs-sticky {
+        position: sticky;
+        top: -32px;
+        z-index: 1021;
+    }
+
+    /* Media Gallery Enhanced Styles */
+    @@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+    .media-card-v2 {
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 12px;
+        position: relative;
+        cursor: pointer;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        background-color: #f1f3f5;
+        border: 1px solid #dee2e6;
+    }
+
+    .media-card-v2:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px rgba(0,0,0,0.15) !important;
+        border-color: #0d6efd;
+    }
+
+    .media-thumbnail-v2 {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s ease;
+    }
+
+    .media-card-v2:hover .media-thumbnail-v2 {
+        transform: scale(1.05);
+    }
+
+    .play-icon-overlay-v2 {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 64px;
+        height: 64px;
+        background-color: rgba(255, 255, 255, 0.8);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        transition: transform 0.3s ease, background-color 0.3s ease;
+        z-index: 5;
+    }
+
+    .media-card-v2:hover .play-icon-overlay-v2 {
+        transform: translate(-50%, -50%) scale(1.1);
+        background-color: rgba(255, 255, 255, 0.95);
+    }
+
+    .play-icon-overlay-v2 span {
+        font-size: 36px;
+        color: #ef4444; /* YouTube red */
+        margin-left: 4px; /* Optical adjustment for play icon */
+    }
+
+    /* Modal Backdrop Blur */
+    .modal-backdrop.show {
+        backdrop-filter: blur(4px);
+    }
+</style>
+
+
+@if (competition is null)
+{
+    <main class="container py-5">
+        <div class="alert alert-warning">Không tìm thấy cuộc thi.</div>
+        <a asp-page="/V2/Competitions/List" class="btn btn-outline-primary">Quay lại danh sách cuộc thi</a>
+    </main>
+}
+else
+{
+    <div class="position-relative bg-dark mb-4">
+        @if (!string.IsNullOrWhiteSpace(competition.BannerUrl))
+        {
+            <img src="@competition.BannerUrl" alt="Competition banner" class="banner-img opacity-75" />
+        }
+        else
+        {
+            <div class="banner-img opacity-75 d-flex align-items-center justify-content-center text-white-50">
+                <i class="bi bi-image fs-1 me-2"></i>
+                <span>Chưa tải lên ảnh bìa</span>
+            </div>
+        }
+
+        <div class="position-absolute top-50 start-50 translate-middle text-center w-100 text-white px-3">
+            <span class="badge @statusBadgeClass px-3 py-2 rounded-pill mb-3">@CompetitionLocalizationHelper.TranslateStatus(competition.StatusCode)</span>
+            @if (!isTeamMode && competition.MaxTeams > 0)
+            {
+                if (isWaitlistOpen)
+                {
+                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-3 ms-1" title="Số người đang trong danh sách chờ">
+                        <i class="bi bi-hourglass-split me-1"></i>Waitlist: @((competition.RegisteredCount ?? 0) - (competition.ApprovedCount ?? 0))
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-info text-dark px-3 py-2 rounded-pill mb-3 ms-1" title="Số suất đăng ký còn lại">
+                        <i class="bi bi-person-plus-fill me-1"></i>Còn lại: @remainingSlots suất
+                    </span>
+                }
+            }
+            <h1 class="display-5 fw-bold">@competition.Title</h1>
+            <p class="lead mb-3">@(string.IsNullOrWhiteSpace(competition.Summary) ? "Thông tin cuộc thi và quy trình tham gia." : competition.Summary)</p>
+
+            @if (canRegisterNow)
+            {
+                if (isTeamMode)
+                {
+                    <button type="button" class="btn btn-primary btn-lg px-5 rounded-pill" data-bs-toggle="modal" data-bs-target="#createTeamModal">
+                        Tạo đội <i class="bi bi-people-fill ms-2"></i>
+                    </button>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Register" asp-route-id="@competition.CompetitionId" class="d-inline">
+                        <button type="submit" class="btn btn-primary btn-lg px-5 rounded-pill">
+                            Đăng ký ngay <i class="bi bi-arrow-right-circle ms-2"></i>
+                        </button>
+                    </form>
+                }
+            }
+            else if (competition.IsUserRegistered)
+            {
+                <div class="d-flex flex-column align-items-center gap-2">
+                    @if (string.Equals(competition.UserRegistrationStatus, "DISQUALIFIED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <span class="badge bg-danger px-4 py-2 rounded-pill fs-6 shadow-sm">
+                            <i class="bi bi-x-circle-fill me-2"></i>BẠN ĐÃ BỊ LOẠI KHỎI CUỘC THI
+                        </span>
+                    }
+                    else if (isTeamMode)
+                    {
+                        <a asp-page="/TeamManagement/Dashboard" asp-route-id="@competition.UserTeamId" class="btn btn-light btn-lg px-5 rounded-pill shadow-sm text-primary fw-bold">
+                            <i class="bi bi-eye me-2"></i> Xem đội
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success px-4 py-2 rounded-pill fs-6">Đã đăng ký</span>
+                    }
+                </div>
+            }
+            else if (nowUtc < competition.RegistrationOpenAt)
+            {
+                <span class="badge bg-info text-dark px-3 py-2 rounded-pill">Chưa mở đăng ký</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary px-3 py-2 rounded-pill">Đã hết thời gian đăng ký</span>
+            }
+        </div>
+    </div>
+
+    <main class="container pt-2 pb-4 v2-competition-detail-main">
+        <div class="row">
+            <div class="col-lg-8">
+                <ul class="nav nav-pills mb-4 gap-2 bg-white p-2 rounded-pill shadow-sm v2-competition-tabs-sticky" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold px-4" data-bs-toggle="pill" data-bs-target="#overview-pane" type="button">Tổng quan</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold px-4" data-bs-toggle="pill" data-bs-target="#rules-pane" type="button">Thể lệ & Giải thưởng</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold px-4" data-bs-toggle="pill" data-bs-target="#gallery-pane" type="button">Thư viện</button>
+                    </li>
+                    <li class="nav-item ms-auto" role="presentation">
+                        <button class="nav-link fw-semibold px-4 bg-light border" data-bs-toggle="pill" data-bs-target="#submission-pane" type="button">
+                            <i class="bi bi-folder2-open me-1"></i> Tác vụ
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content bg-white p-4 rounded-4 shadow-sm border mb-4">
+                    <div class="tab-pane fade show active" id="overview-pane" role="tabpanel">
+                        <h3 class="fw-bold mb-3">Về cuộc thi</h3>
+                        <p class="text-secondary lh-lg">@(string.IsNullOrWhiteSpace(competition.Description) ? "Chưa có mô tả." : competition.Description)</p>
+
+                        <h4 class="fw-bold mt-4 mb-3">Mốc thời gian (@userTimeZoneId)</h4>
+                        <ul class="timeline">
+                            <li>
+                                <h6 class="fw-bold mb-1">Đăng ký</h6>
+                                <p class="text-muted small mb-0">
+                                    @TimeZoneDateTimeHelper.Format(competition.RegistrationOpenAt, userTimeZoneId) -
+                                    @TimeZoneDateTimeHelper.Format(competition.RegistrationCloseAt, userTimeZoneId)
+                                </p>
+                            </li>
+                            <li>
+                                <h6 class="fw-bold mb-1">Nộp bài</h6>
+                                <p class="text-muted small mb-0">
+                                    @TimeZoneDateTimeHelper.Format(competition.SubmissionOpenAt, userTimeZoneId) -
+                                    @TimeZoneDateTimeHelper.Format(competition.SubmissionCloseAt, userTimeZoneId)
+                                </p>
+                            </li>
+                            <li>
+                                <h6 class="fw-bold mb-1">Bình chọn</h6>
+                                <p class="text-muted small mb-0">
+                                    @if (competition.VotingOpenAt.HasValue && competition.VotingCloseAt.HasValue)
+                                    {
+                                        @($"{TimeZoneDateTimeHelper.Format(competition.VotingOpenAt.Value, userTimeZoneId)} - {TimeZoneDateTimeHelper.Format(competition.VotingCloseAt.Value, userTimeZoneId)}")
+                                    }
+                                    else
+                                    {
+                                        @:Không có bình chọn công khai
+                                    }
+                                </p>
+                            </li>
+                            <li>
+                                <h6 class="fw-bold mb-1">Kết quả / Khiếu nại</h6>
+                                <p class="text-muted small mb-0">
+                                    Công bố kết quả: @TimeZoneDateTimeHelper.Format(competition.ResultsPublishedAt, userTimeZoneId) |
+                                    Hạn khiếu nại: @TimeZoneDateTimeHelper.Format(competition.AppealCloseAt, userTimeZoneId)
+                                </p>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-pane fade" id="rules-pane" role="tabpanel">
+                        <h3 class="fw-bold mb-3">Quy định tham gia</h3>
+                        <div class="alert alert-info border-0 rounded-3 mb-4">
+                            <p class="mb-0">@(string.IsNullOrWhiteSpace(competition.RulesText) ? "Chưa có nội dung thể lệ." : competition.RulesText)</p>
+                        </div>
+
+                        <h3 class="fw-bold text-primary mb-3"><i class="bi bi-trophy-fill me-2"></i>Cơ cấu giải thưởng</h3>
+                        <div class="row g-3">
+                            @if (Model.Prizes.Count == 0)
+                            {
+                                <div class="col-12">
+                                    <div class="alert alert-light border text-center py-4">
+                                        <i class="bi bi-info-circle me-2"></i>Chưa cấu hình giải thưởng chi tiết.
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                foreach (var prize in Model.Prizes)
+                                {
+                                    <div class="col-md-6 mb-3">
+                                        <partial name="Competitions/_PrizeItem" model="prize" />
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="gallery-pane" role="tabpanel">
+                        @{
+                            var filteredGallery = competition.Gallery.Where(m => m.Type != "CERTIFICATE_IMAGE").ToList();
+                        }
+                        @if (filteredGallery.Count == 0)
+                        {
+                            <div class="alert alert-light border">Chưa có tư liệu thư viện.</div>
+                        }
+                        else
+                        {
+                            <div class="row g-3">
+                                @foreach (var media in filteredGallery)
+                                {
+                                    var isVideo = media.Type.Contains("video", StringComparison.OrdinalIgnoreCase);
+                                    var thumbnailUrl = media.Url;
+
+                                    if (isVideo)
+                                    {
+                                        // Attempt to extract YouTube thumbnail if it's a YouTube URL
+                                        if (media.Url.Contains("youtube.com") || media.Url.Contains("youtu.be"))
+                                        {
+                                            var videoId = string.Empty;
+                                            if (media.Url.Contains("youtube.com/watch?v="))
+                                            {
+                                                videoId = media.Url.Split("v=").Last().Split("&").First();
+                                            }
+                                            else if (media.Url.Contains("youtu.be/"))
+                                            {
+                                                videoId = media.Url.Split("/").Last();
+                                            }
+
+                                            if (!string.IsNullOrEmpty(videoId))
+                                            {
+                                                thumbnailUrl = $"https://img.youtube.com/vi/{videoId}/mqdefault.jpg";
+                                            }
+                                            else
+                                            {
+                                                thumbnailUrl = "https://ui-avatars.com/api/?name=Video&background=333&color=fff";
+                                            }
+                                        }
+                                        else
+                                        {
+                                            thumbnailUrl = "https://ui-avatars.com/api/?name=Video&background=333&color=fff";
+                                        }
+                                    }
+
+                                    <div class="col-6 col-md-4 col-lg-3">
+                                        <div class="media-card-v2 shadow-sm" onclick="handleMediaClick(this, '@media.Url', '@media.Type')">
+                                            <img src="@thumbnailUrl" alt="@(isVideo ? "Ảnh xem trước video" : "Tư liệu cuộc thi")" class="media-thumbnail-v2" loading="lazy" />
+                                            @if (isVideo)
+                                            {
+                                                <div class="play-icon-overlay-v2">
+                                                    <span class="material-symbols-outlined">play_arrow</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="tab-pane fade" id="submission-pane" role="tabpanel">
+                        <div class="text-center py-4">
+                            <i class="bi bi-cone-striped display-4 text-warning mb-3 d-block"></i>
+                            <h4 class="fw-bold">Tác vụ thí sinh</h4>
+                            <p class="text-muted mb-4">Sử dụng các lối tắt này cho quy trình nộp bài và bình chọn.</p>
+                            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                <a asp-page="/Competitions/Submission" asp-route-competitionId="@competition.CompetitionId" class="btn btn-primary px-4">Nộp dự án</a>
+                                <a asp-page="/V2/Competitions/Voting" asp-route-id="@competition.CompetitionId" class="btn btn-outline-primary px-4">Mở thư viện bình chọn</a>
+                                <a asp-page="/Leaderboard/OfficialLeaderboard" asp-route-competitionId="@competition.CompetitionId" class="btn btn-outline-secondary px-4">
+                                    <i class="bi bi-trophy me-1"></i> Bảng xếp hạng
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-bottom-0 pt-4 px-4">
+                        <h4 class="fw-bold mb-0">Cảm nhận thí sinh</h4>
+                    </div>
+                    <div class="card-body px-4">
+                        @if (Model.CanPostComment)
+                        {
+                            <form method="post" asp-page-handler="Comment" asp-route-id="@competition.CompetitionId" class="d-flex gap-3 mb-4">
+                                <img src="https://ui-avatars.com/api/?name=You&background=0D8ABC&color=fff" class="rounded-circle" width="40" height="40" alt="Ảnh đại diện của bạn" />
+                                <div class="flex-grow-1">
+                                    <textarea asp-for="CommentBody" class="form-control mb-2 bg-light" rows="3" maxlength="@licos_fe.Pages.V2.Competitions.DetailModel.CommentBodyMaxLength" placeholder="Chia sẻ trải nghiệm của bạn..."></textarea>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-muted">Tối đa @licos_fe.Pages.V2.Competitions.DetailModel.CommentBodyMaxLength ký tự</small>
+                                        <button type="submit" class="btn btn-primary btn-sm px-4 rounded-pill">Đăng</button>
+                                    </div>
+                                </div>
+                            </form>
+                        }
+                        else if (!competition.IsUserRegistered)
+                        {
+                            <div class="alert alert-warning">Hãy tham gia cuộc thi trước khi bình luận.</div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-secondary">Bình luận đã bị tắt vì cuộc thi đang ở trạng thái @CompetitionLocalizationHelper.TranslateStatus(competition.StatusCode).</div>
+                        }
+
+                        <hr class="text-muted opacity-25" />
+
+                        @if (Model.Comments.Count == 0)
+                        {
+                            <p class="text-muted mb-0">Chưa có bình luận nào.</p>
+                        }
+                        else
+                        {
+                            @foreach (var comment in Model.Comments)
+                            {
+                                var avatarUrl = string.IsNullOrWhiteSpace(comment.UserAvatarUrl)
+                                    ? $"https://ui-avatars.com/api/?name={System.Uri.EscapeDataString(comment.UserDisplayName)}&background=random"
+                                    : comment.UserAvatarUrl;
+                                <div class="d-flex gap-3 mb-3">
+                                    <img src="@avatarUrl" class="rounded-circle" width="40" height="40" alt="Ảnh đại diện @comment.UserDisplayName" />
+                                    <div class="flex-grow-1">
+                                        <div class="comment-card p-3">
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <h6 class="fw-bold mb-0">@comment.UserDisplayName</h6>
+                                                @if (comment.IsCurrentUserAuthor)
+                                                {
+                                                    <span class="badge bg-primary-subtle text-primary">Bạn</span>
+                                                }
+                                            </div>
+                                            <p class="mb-0 text-secondary">@comment.Body</p>
+                                        </div>
+                                        <div class="small text-muted ms-2 mt-1">
+                                            @TimeZoneDateTimeHelper.Format(comment.CreatedAt, userTimeZoneId)
+                                            @if (comment.EditedAt.HasValue)
+                                            {
+                                                <span class="ms-2">(đã chỉnh sửa)</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="info-box mb-4 shadow-sm text-center">
+                    <h5 class="fw-bold border-bottom pb-3 mb-3">Thông tin cuộc thi</h5>
+                    <ul class="list-unstyled text-start mb-0 lh-lg">
+                        <li><i class="bi bi-grid-1x2 text-primary me-2"></i><strong>Mã:</strong> @competition.CompetitionCode</li>
+                        <li><i class="bi bi-people text-primary me-2"></i><strong>Hình thức:</strong> @competition.ParticipationModeCode</li>
+                        <li><i class="bi bi-clipboard-check text-primary me-2"></i><strong>Đánh giá:</strong> @competition.EvaluationModeCode</li>
+                        <li><i class="bi bi-cash-coin text-primary me-2"></i><strong>Nguồn tài trợ:</strong> @competition.FundingSourceCode</li>
+                        <li><i class="bi bi-wallet2 text-primary me-2"></i><strong>Ngân sách:</strong> @competition.TotalBudgetVnd.ToString("N0") VND</li>
+                    </ul>
+                </div>
+
+                @if (isTeamMode && competition.UserPendingInvites.Count > 0 && !isUserDisqualified && !isUserWithdrawn && !deadlinePassed && !isPausedOrCancelled)
+                {
+                    <div class="card mb-4 border-primary shadow-sm rounded-4 overflow-hidden">
+                        <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between gap-2 px-3 py-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-envelope-paper-heart-fill"></i>
+                                <span class="fw-bold small">Lời mời vào đội</span>
+                            </div>
+                            <span class="badge bg-white text-primary rounded-pill small">@competition.UserPendingInvites.Count</span>
+                        </div>
+                        <div class="list-group list-group-flush">
+                            @foreach (var invite in competition.UserPendingInvites)
+                            {
+                                <div class="list-group-item p-3">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <div class="bg-primary-subtle p-2 rounded-circle text-primary">
+                                            <i class="bi bi-people-fill"></i>
+                                        </div>
+                                        <div class="fw-bold text-dark">@invite.TeamName</div>
+                                    </div>
+                                    <div class="d-flex flex-column gap-2 mt-2">
+                                        <a href="/TeamManagement/Dashboard/@invite.TeamId?isInvited=true" class="btn btn-outline-primary btn-sm w-100">
+                                            <i class="bi bi-eye-fill me-1"></i> Xem đội
+                                        </a>
+                                        <form method="post" asp-page-handler="RespondInvite" class="w-100 d-flex gap-1">
+                                            <input type="hidden" name="teamId" value="@invite.TeamId" />
+                                            <input type="hidden" name="id" value="@competition.CompetitionId" />
+                                            <button type="submit" name="state" value="1" class="btn btn-success btn-sm flex-grow-1">Chấp nhận</button>
+                                            <button type="submit" name="state" value="2" class="btn btn-outline-danger btn-sm flex-grow-1">Từ chối</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div class="info-box mb-4 shadow-sm border-0 bg-primary text-white text-center rounded-4">
+                    <i class="bi bi-headset display-5 mb-2 d-block"></i>
+                    <h5 class="fw-bold">Cần hỗ trợ?</h5>
+                    <p class="small opacity-75">Kết nối 1-1 với ban tổ chức.</p>
+                    <form method="post" asp-page-handler="Chat" class="d-inline">
+                         <input type="hidden" name="competitionId" value="@Model.Competition.CompetitionId" />
+                         <button type="submit" class="btn btn-light text-primary fw-bold w-100 rounded-pill">
+                             Gửi tin nhắn trực tiếp
+                         </button>
+                    </form>                  
+                 
+                </div>
+
+                <div class="info-box shadow-sm">
+                    <h6 class="fw-bold mb-3">Trạng thái đăng ký</h6>
+                    @if (!isTeamMode && competition.MaxTeams > 0)
+                    {
+                        <div class="mb-3 p-2 border rounded bg-light small">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Tỉ lệ lấp đầy:</span>
+                                <span class="fw-bold">@competition.ApprovedCount / @competition.MaxTeams</span>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                @{
+                                    var percent = Math.Min(100, (double)(competition.ApprovedCount ?? 0) * 100 / competition.MaxTeams.Value);
+                                    var barClass = percent >= 90 ? "bg-danger" : percent >= 75 ? "bg-warning" : "bg-success";
+                                }
+                                <div class="progress-bar @barClass" role="progressbar" style="width: @percent.ToString("0")%"></div>
+                            </div>
+                            @if (isWaitlistOpen)
+                            {
+                                <div class="mt-2 text-warning fw-bold">
+                                    <i class="bi bi-info-circle me-1"></i>Đã đủ người. Bạn sẽ vào danh sách chờ (Hàng đợi: @((competition.RegisteredCount ?? 0) - (competition.ApprovedCount ?? 0))).
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (competition.IsUserRegistered)
+                    {
+                        if (string.Equals(competition.UserRegistrationStatus, "DISQUALIFIED", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <div class="alert alert-danger py-2 mb-2 small fw-bold">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>ĐÃ BỊ LOẠI
+                            </div>
+                        }
+                        else if (isUserWithdrawn)
+                        {
+                            <div class="alert alert-secondary py-2 mb-2 small fw-bold text-uppercase">
+                                <i class="bi bi-person-x-fill me-2"></i>Đã rút lui
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-success py-2 mb-2 small">Đã đăng ký (@competition.UserRegistrationStatus).</div>
+                        }
+
+                        if (isTeamMode && competition.UserTeamId.HasValue && !isUserDisqualified && !isUserWithdrawn)
+                        {
+                            <a asp-page="/TeamManagement/Dashboard" asp-route-id="@competition.UserTeamId" class="btn btn-outline-success btn-sm w-100 mb-2">
+                                <i class="bi bi-eye me-1"></i> Xem đội
+                            </a>
+                        }
+                    }
+                    else
+                    {
+                        <div class="alert alert-light py-2 mb-2 small">Chưa đăng ký.</div>
+                    }
+
+                    @if (canRegisterNow)
+                    {
+                        if (isTeamMode)
+                        {
+                            <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#createTeamModal">
+                                Tạo đội
+                            </button>
+                        }
+                        else
+                        {
+                            <form method="post" asp-page-handler="Register" asp-route-id="@competition.CompetitionId">
+                                <button type="submit" class="btn btn-primary w-100">Đăng ký</button>
+                            </form>
+                        }
+                    }
+                    else if (canUnregisterNow)
+                    {
+                        <form method="post" asp-page-handler="Unregister" asp-route-id="@competition.CompetitionId">
+                            <button type="submit" class="btn btn-outline-danger w-100">Hủy đăng ký</button>
+                        </form>
+                    }
+
+                </div>
+
+                @if (competition.IsResultsPublished && competition.Results.Count > 0)
+                {
+                    <div class="info-box shadow-sm mt-4">
+                        <h6 class="fw-bold mb-3">Kết quả dẫn đầu</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Hạng</th>
+                                        <th>Thí sinh</th>
+                                        <th class="text-end">Điểm</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in competition.Results.Take(5))
+                                    {
+                                        <tr>
+                                            <td>@(item.Rank?.ToString() ?? "-")</td>
+                                            <td>@(item.OwnerDisplayName ?? "Không có")</td>
+                                            <td class="text-end">@(item.FinalScore?.ToString("0.##") ?? "-")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="info-box shadow-sm mt-4">
+                        <h6 class="fw-bold mb-3">Kết quả dẫn đầu</h6>
+                            <div class="alert alert-light border mb-0 small">
+                                Chưa có dữ liệu xếp hạng.
+                            </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Team Modal -->
+    <div class="modal fade" id="createTeamModal" tabindex="-1" aria-labelledby="createTeamModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 1rem;">
+                <div class="modal-header bg-primary text-white border-bottom-0 py-3">
+                    <h5 class="modal-title fw-bold" id="createTeamModalLabel">
+                        <i class="bi bi-people-fill me-2"></i> Tạo đội của bạn
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form method="post" asp-page-handler="CreateTeam">
+                    <div class="modal-body p-4">
+                        <input type="hidden" name="id" value="@competition.CompetitionId" />
+                        
+                        <div class="mb-3">
+                            <label for="teamName" class="form-label fw-bold">Tên đội <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-lg border-2" id="teamName" name="teamName" placeholder="Nhập tên đội..." required maxlength="100">
+                            <div class="form-text mt-2 text-muted small">Tên đội phải là duy nhất trong cuộc thi này.</div>
+                        </div>
+                        
+                        <div class="mb-0">
+                            <label for="teamDesc" class="form-label fw-bold">Mô tả / Khẩu hiệu</label>
+                            <textarea class="form-control border-2" id="teamDesc" name="teamDesc" rows="3" placeholder="Mô tả ngắn về đội của bạn..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light border-top-0 p-3">
+                        <button type="button" class="btn btn-link text-secondary fw-bold text-decoration-none" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary px-4 fw-bold shadow-sm">
+                            Tạo ngay <i class="bi bi-check-lg ms-1"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fullscreen Image Modal -->
+    <div class="modal fade" id="mediaImageModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen modal-dialog-centered">
+            <div class="modal-content border-0">
+                <div class="modal-header border-0 position-absolute w-100 top-0 d-flex justify-content-end p-4" style="background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent); z-index: 1060;">
+                    <button type="button" class="btn text-white p-0 d-flex rounded-circle bg-dark bg-opacity-50" data-bs-dismiss="modal" style="width: 48px; height: 48px; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+                        <span class="material-symbols-outlined fs-3">close</span>
+                    </button>
+                </div>
+                <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark bg-opacity-90" style="backdrop-filter: blur(8px);">
+                    <img id="fullSizeImage" src="" alt="Ảnh kích thước lớn" style="max-height: 90vh; max-width: 90vw; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Video Modal -->
+    <div class="modal fade" id="mediaVideoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content shadow-lg border-0 bg-dark" style="border-radius: 12px; overflow: hidden;">
+                <div class="modal-header border-0 p-3 position-absolute end-0 top-0" style="z-index: 1060;">
+                    <button type="button" class="btn text-white p-0 d-flex rounded-circle bg-dark bg-opacity-75" data-bs-dismiss="modal" style="width: 40px; height: 40px; align-items: center; justify-content: center;">
+                        <span class="material-symbols-outlined fs-4">close</span>
+                    </button>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="ratio ratio-16x9">
+                        <iframe id="videoIframe" src="" title="Trình phát video YouTube" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Hiển thị thông báo từ TempData hoặc Model bằng hệ thống Toast toàn cục
+        document.addEventListener("DOMContentLoaded", function() {
+            @if (TempData["SuccessMessage"] is string successMsg) {
+                <text>window.showGlobalSuccess("@Html.Raw(successMsg.Replace("\"", "\\\""))");</text>
+            }
+            @if (TempData["ErrorMessage"] is string errorMsg) {
+                <text>window.showGlobalError("@Html.Raw(errorMsg.Replace("\"", "\\\""))");</text>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) {
+                <text>window.showGlobalError("@Html.Raw(Model.ErrorMessage.Replace("\"", "\\\""))");</text>
+            }
+        });
+
+        // Real-time Update: Silent Refresh when a new team invitation is received or updated
+        if (window.LicosNotificationHub) {
+            window.LicosNotificationHub.onNotification("TEAM_INVITATION", (data) => {
+                console.log("New team invitation received, reloading competition details...", data);
+                location.reload();
+            });
+
+            window.LicosNotificationHub.onNotification("TEAM_INVITE_CANCELED", (data) => {
+                console.log("Team invitation canceled or team dissolved, reloading...", data);
+                location.reload();
+            });
+
+            window.LicosNotificationHub.onNotification("TEAM_KICKED", (data) => {
+                console.log("Team dissolved or you were removed, reloading...", data);
+                location.reload();
+            });
+
+            window.LicosNotificationHub.onNotification("TEAM_UPDATED", (data) => {
+                console.log("[SignalR] Team updated (accepted/declined/revoked), reloading competition details...", data);
+                location.reload();
+            });
+        }
+
+        // Media Gallery Helpers
+        function handleMediaClick(el, url, type) {
+            if (type.toLowerCase().includes('video')) {
+                openVideoModal(url);
+            } else {
+                openImageModal(url);
+            }
+        }
+
+        function openImageModal(url) {
+            const modalEl = document.getElementById('mediaImageModal');
+            const imgEl = document.getElementById('fullSizeImage');
+            imgEl.src = url;
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+        }
+
+        function openVideoModal(url) {
+            const videoId = extractYouTubeID(url);
+            if (!videoId) return;
+
+            const modalEl = document.getElementById('mediaVideoModal');
+            const iframe = document.getElementById('videoIframe');
+            iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
+
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+
+            // Clear iframe source on close to stop video
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                iframe.src = '';
+            }, { once: true });
+        }
+
+        function extractYouTubeID(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+    </script>
+}

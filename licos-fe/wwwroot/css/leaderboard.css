@@ -1,0 +1,603 @@
+﻿/* ============================================
+   LEADERBOARD - leaderboard.css
+   ============================================ */
+
+/* ── Reset & Base ── */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* ── Header ── */
+.lb-header {
+    background: linear-gradient(135deg, #0f2744 0%, #0c3b6b 60%, #0f4d8a 100%);
+    border-radius: 12px;
+    padding: 2rem 2rem 1.75rem;
+    margin-bottom: 1.5rem;
+    color: #fff;
+}
+
+.lb-breadcrumb {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.55);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0.03em;
+}
+
+    .lb-breadcrumb a {
+        color: rgba(255, 255, 255, 0.55);
+        text-decoration: none;
+    }
+
+        .lb-breadcrumb a:hover {
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+    .lb-breadcrumb .lb-breadcrumb-current {
+        color: rgba(255, 255, 255, 0.9);
+        font-weight: 500;
+    }
+
+.lb-header h1 {
+    font-size: 26px;
+    font-weight: 500;
+    margin-bottom: 0.4rem;
+    color: #fff;
+}
+
+.lb-header p {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 0;
+}
+
+.lb-header-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 1.25rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* ── Buttons in header ── */
+.lb-btn-reload {
+    background: rgba(255, 255, 255, 0.1);
+    border: 0.5px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: background 0.15s;
+}
+
+    .lb-btn-reload:hover {
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+.lb-btn-publish {
+    background: #1a9e6e;
+    border: none;
+    color: #fff;
+    border-radius: 8px;
+    padding: 7px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s;
+}
+
+    .lb-btn-publish:hover {
+        background: #15875d;
+    }
+
+    .lb-btn-publish:disabled,
+    .lb-btn-publish.is-published {
+        background: #0f6e56;
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+/* ── Stats Row ── */
+.lb-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+}
+
+.lb-stat-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    background: #fff;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+    .lb-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+.lb-stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+    .lb-stat-icon.blue {
+        background: #e6f1fb;
+    }
+
+    .lb-stat-icon.red {
+        background: #fce8e8;
+    }
+
+    .lb-stat-icon.green {
+        background: #eaf3de;
+    }
+
+.lb-stat-label {
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 3px;
+}
+
+.lb-stat-val {
+    font-size: 24px;
+    font-weight: 500;
+    color: #111;
+    line-height: 1;
+}
+
+/* ── Middle Row: Weights + Podium ── */
+.lb-mid-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+}
+
+/* Weights card */
+.lb-weights-card {
+    background: #f9f9f8;
+    border: 0.5px solid rgba(0, 0, 0, 0.09);
+    border-radius: 12px;
+    padding: 1.25rem;
+}
+
+    .lb-weights-card h3 {
+        font-size: 11px;
+        font-weight: 500;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 1rem;
+    }
+
+.lb-weight-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+    .lb-weight-row:last-of-type {
+        margin-bottom: 0;
+    }
+
+.lb-weight-label {
+    font-size: 13px;
+    color: #374151;
+}
+
+.lb-badge-blue {
+    background: #e6f1fb;
+    color: #0c447c;
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.lb-badge-teal {
+    background: #e1f5ee;
+    color: #085041;
+    font-size: 12px;
+    padding: 3px 11px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.lb-weights-divider {
+    border: none;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.08);
+    margin: 12px 0 10px;
+}
+
+.lb-weights-note {
+    font-size: 11px;
+    color: #9ca3af;
+    font-style: italic;
+    line-height: 1.5;
+}
+
+/* Podium card */
+.lb-podium-card {
+    background: #0f2744;
+    border-radius: 12px;
+    padding: 1.25rem 1rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.lb-podium-place {
+    text-align: center;
+    padding: 0.5rem 0.25rem;
+}
+
+    .lb-podium-place + .lb-podium-place {
+        border-left: 0.5px solid rgba(255, 255, 255, 0.1);
+    }
+
+.lb-podium-medal {
+    font-size: 28px;
+    display: block;
+    margin-bottom: 8px;
+    line-height: 1;
+}
+
+.lb-podium-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    margin-bottom: 4px;
+    padding: 0 4px;
+}
+
+.lb-podium-place--1st .lb-podium-name {
+    color: #ffd166;
+}
+
+.lb-podium-score {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Table card ── */
+.lb-table-card {
+    background: #fff;
+    border: 0.5px solid rgba(0, 0, 0, 0.1);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.lb-table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+}
+
+    .lb-table-header h3 {
+        font-size: 15px;
+        font-weight: 500;
+        color: #111;
+    }
+
+.lb-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f7f7f6;
+    border: 0.5px solid rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    padding: 6px 12px;
+}
+
+    .lb-search-wrap input {
+        border: none;
+        background: transparent;
+        outline: none;
+        font-size: 13px;
+        color: #111;
+        width: 180px;
+    }
+
+        .lb-search-wrap input::placeholder {
+            color: #9ca3af;
+        }
+
+.lb-search-icon {
+    font-size: 13px;
+    color: #9ca3af;
+}
+
+/* Table styles */
+.lb-table-scroll {
+    overflow-x: auto;
+}
+
+.lb-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .lb-table thead th {
+        font-size: 11px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #6b7280;
+        padding: 10px 16px;
+        border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+        background: #f9f9f8;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+        .lb-table thead th.center {
+            text-align: center;
+        }
+
+        .lb-table thead th.th-final {
+            color: #185fa5;
+        }
+
+    .lb-table tbody tr {
+        border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+        transition: background 0.12s;
+    }
+
+        .lb-table tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        .lb-table tbody tr:hover {
+            background: #f9f9f8;
+        }
+
+    .lb-table tbody td {
+        padding: 12px 16px;
+        font-size: 13px;
+        color: #111;
+        vertical-align: middle;
+    }
+
+/* Rank column */
+.lb-rank {
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
+}
+
+.lb-rank--1 {
+    color: #c9850a;
+}
+
+.lb-rank--2 {
+    color: #6b7280;
+}
+
+.lb-rank--3 {
+    color: #b05e2e;
+}
+
+.lb-rank--other {
+    color: #9ca3af;
+}
+
+/* Team column */
+.lb-team-name {
+    font-weight: 500;
+    font-size: 13px;
+    margin-bottom: 2px;
+    color: #111;
+}
+
+.lb-team-link {
+    font-size: 12px;
+    color: #185fa5;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+    .lb-team-link:hover {
+        text-decoration: underline;
+    }
+
+/* Score columns */
+.lb-score-center {
+    text-align: center;
+    color: #374151;
+}
+
+/* Final score column */
+.lb-final-score-cell {
+    background: rgba(55, 138, 221, 0.06);
+    border-left: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-right: 0.5px solid rgba(0, 0, 0, 0.06);
+    text-align: center;
+}
+
+.lb-final-score-val {
+    font-weight: 500;
+    font-size: 15px;
+    color: #185fa5;
+}
+
+/* Prize badges */
+.lb-prize-cell {
+    text-align: center;
+}
+
+.lb-prize-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 11px;
+    border-radius: 20px;
+}
+
+.lb-prize--1 {
+    background: #faeeda;
+    color: #633806;
+}
+
+.lb-prize--2 {
+    background: #e8e8e8;
+    color: #444;
+}
+
+.lb-prize--3 {
+    background: #faece7;
+    color: #4a1b0c;
+}
+
+.lb-prize--none {
+    color: #9ca3af;
+}
+
+/* Empty state */
+.lb-empty {
+    text-align: center;
+    color: #9ca3af;
+    padding: 2rem;
+    font-size: 14px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .lb-stats-row {
+        grid-template-columns: 1fr;
+    }
+
+    .lb-mid-row {
+        grid-template-columns: 1fr;
+    }
+
+    .lb-header-actions {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .lb-table-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .lb-search-wrap input {
+        width: 140px;
+    }
+}
+/* ================= MODAL PUBLISH ================= */
+
+.modal-content {
+    border-radius: 16px;
+    border: none;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    overflow: hidden;
+}
+
+/* Header */
+.modal-header {
+    border-bottom: none;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+}
+
+.modal-title {
+    font-weight: 600;
+    font-size: 18px;
+}
+
+/* Body */
+.modal-body {
+    padding: 20px;
+    font-size: 15px;
+    color: #374151;
+}
+
+    .modal-body p {
+        font-size: 16px;
+    }
+
+    .modal-body ul {
+        padding-left: 18px;
+    }
+
+    .modal-body li {
+        margin-bottom: 6px;
+    }
+
+/* Footer */
+.modal-footer {
+    border-top: none;
+    padding: 16px 20px;
+}
+
+    /* Buttons */
+    .modal-footer .btn {
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-weight: 500;
+    }
+
+    .modal-footer .btn-primary {
+        background: linear-gradient(135deg, #4f46e5, #6366f1);
+        border: none;
+    }
+
+        .modal-footer .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+/* Animation */
+.modal.fade .modal-dialog {
+    transform: translateY(20px);
+    transition: all 0.25s ease;
+}
+
+.modal.fade.show .modal-dialog {
+    transform: translateY(0);
+}
+
+/* ================= ALERT AUTO FADE ================= */
+
+.fade-in-alert {
+    animation: fadeIn 0.4s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.alert.hide {
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}

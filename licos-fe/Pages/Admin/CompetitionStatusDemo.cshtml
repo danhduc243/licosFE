@@ -1,0 +1,271 @@
+@page
+@model licos_fe.Pages.Admin.CompetitionStatusDemoModel
+@{
+    var data = Model.Data;
+    var items = data?.Items ?? Array.Empty<licos_fe.Pages.Admin.AdminCompetitionStatusDemoItemDto>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Demo chuyển trạng thái cuộc thi</h2>
+        <div class="text-muted small">Công cụ dành cho ADMIN để dịch mốc thời gian và chạy UC-SYS-01 cho 1 cuộc thi.</div>
+        <div class="text-muted small">Lưu ý: một lần chạy có thể chỉ mở giai đoạn hiện tại, chưa chắc đã chuyển trạng thái ngay.</div>
+        <div class="text-muted small">Riêng trạng thái JUDGING: hệ thống chỉ demo dịch mốc voting (VotingOpenAt/VotingCloseAt), không tự chuyển khỏi JUDGING.</div>
+    </div>
+    <form method="post" asp-page-handler="Refresh" class="m-0 d-flex gap-2">
+        <input type="hidden" asp-for="Search" />
+        <input type="hidden" asp-for="Status" />
+        <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
+            <i class="bi bi-arrow-clockwise me-1"></i>Làm mới
+        </button>
+    </form>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+{
+    <div class="alert alert-success">@Model.SuccessMessage</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.LastAdvanceResult is not null)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold">Kết quả lần chạy gần nhất</h6>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="text-muted small">Competition ID</div>
+                    <div class="fw-semibold">@Model.LastAdvanceResult.CompetitionId</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Trạng thái trước/sau lần chạy</div>
+                    <div class="fw-semibold">@Model.LastAdvanceResult.PreviousStatusCode -> @Model.LastAdvanceResult.CurrentStatusCode</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Độ dịch mốc (giây)</div>
+                    <div class="fw-semibold">@Model.LastAdvanceResult.AppliedShiftSeconds</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Rule dự kiến</div>
+                    <div class="fw-semibold">@(Model.LastAdvanceResult.NextRuleCode ?? "N/A")</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted small">Trạng thái mục tiêu</div>
+                    <div class="fw-semibold">@(Model.LastAdvanceResult.NextStatusCode ?? "N/A")</div>
+                </div>
+            </div>
+
+            <div class="table-responsive mt-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mốc thời gian</th>
+                            <th>Trước khi chạy demo (UTC)</th>
+                            <th>Sau khi chạy demo (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>RegistrationOpenAt</td>
+                            <td>@Model.LastAdvanceResult.TimelineBefore.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@Model.LastAdvanceResult.TimelineAfter.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td>RegistrationCloseAt</td>
+                            <td>@Model.LastAdvanceResult.TimelineBefore.RegistrationCloseAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@Model.LastAdvanceResult.TimelineAfter.RegistrationCloseAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td>SubmissionOpenAt</td>
+                            <td>@Model.LastAdvanceResult.TimelineBefore.SubmissionOpenAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@Model.LastAdvanceResult.TimelineAfter.SubmissionOpenAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td>SubmissionCloseAt</td>
+                            <td>@Model.LastAdvanceResult.TimelineBefore.SubmissionCloseAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@Model.LastAdvanceResult.TimelineAfter.SubmissionCloseAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td>ExpectedResultsPublishedAt</td>
+                            <td>@Model.LastAdvanceResult.TimelineBefore.ExpectedResultsPublishedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@Model.LastAdvanceResult.TimelineAfter.ExpectedResultsPublishedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        </tr>
+                        <tr>
+                            <td>VotingOpenAt</td>
+                            <td>@(Model.LastAdvanceResult.TimelineBefore.VotingOpenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                            <td>@(Model.LastAdvanceResult.TimelineAfter.VotingOpenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                        </tr>
+                        <tr>
+                            <td>VotingCloseAt</td>
+                            <td>@(Model.LastAdvanceResult.TimelineBefore.VotingCloseAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                            <td>@(Model.LastAdvanceResult.TimelineAfter.VotingCloseAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                        </tr>
+                        <tr>
+                            <td>ResultsPublishedAt</td>
+                            <td>@(Model.LastAdvanceResult.TimelineBefore.ResultsPublishedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                            <td>@(Model.LastAdvanceResult.TimelineAfter.ResultsPublishedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                        </tr>
+                        <tr>
+                            <td>AppealCloseAt</td>
+                            <td>@(Model.LastAdvanceResult.TimelineBefore.AppealCloseAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                            <td>@(Model.LastAdvanceResult.TimelineAfter.AppealCloseAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.LastAdvanceResult.UpdateSummary.Details.Count > 0)
+            {
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Previous</th>
+                                <th>New</th>
+                                <th>Rule</th>
+                                <th>Warning</th>
+                                <th>Kết quả</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var detail in Model.LastAdvanceResult.UpdateSummary.Details)
+                            {
+                                <tr>
+                                    <td>@detail.PreviousStatusCode</td>
+                                    <td>@(detail.NewStatusCode ?? "-")</td>
+                                    <td>@(detail.RuleCode ?? "-")</td>
+                                    <td>@(detail.WarningCode ?? "-") @(detail.WarningMessage is null ? "" : $"- {detail.WarningMessage}")</td>
+                                    <td>
+                                        @if (detail.Transitioned)
+                                        {
+                                            <span class="badge bg-success-subtle text-success-emphasis">Đã chuyển</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Không chuyển</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Tìm theo mã/tên cuộc thi</label>
+                <input asp-for="Search" class="form-control" placeholder="Ví dụ: COMP-2026-01" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Lọc trạng thái</label>
+                <select asp-for="Status" class="form-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="REGISTRATION_OPEN">REGISTRATION_OPEN</option>
+                    <option value="SUBMISSION_OPEN">SUBMISSION_OPEN</option>
+                    <option value="JUDGING">JUDGING</option>
+                    <option value="RESULTS_PUBLISHED">RESULTS_PUBLISHED</option>
+                    <option value="APPEAL_OPEN">APPEAL_OPEN</option>
+                    <option value="AWARDING">AWARDING</option>
+                    <option value="CLOSED">CLOSED</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                </select>
+            </div>
+            <div class="col-md-5 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel me-1"></i>Áp dụng bộ lọc
+                </button>
+                <a asp-page="/Admin/CompetitionStatusDemo" class="btn btn-outline-secondary">
+                    Xóa lọc
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold">Danh sách cuộc thi cho demo chuyển trạng thái</h6>
+        <span class="text-muted small">Tổng: @items.Count</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Cuộc thi</th>
+                    <th>Trạng thái</th>
+                    <th>Rule kế tiếp</th>
+                    <th>Trạng thái mục tiêu</th>
+                    <th>Threshold UTC</th>
+                    <th>Preview dịch (giây)</th>
+                    <th class="pe-3">Hành động</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-muted ps-3">Không có cuộc thi phù hợp.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in items)
+                    {
+                        var canAdvance = item.IsSupportedForAdvanceDemo && !item.IsActionBlocked;
+                        <tr>
+                            <td class="ps-3">
+                                <div class="fw-semibold">@item.Title</div>
+                                <div class="text-muted small">@item.CompetitionCode</div>
+                                <div class="text-muted small">MentorReview: @item.MentorReviewStatusCode</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">@item.StatusCode</span>
+                            </td>
+                            <td>
+                                <span class="small">@(item.NextRuleCode ?? "-")</span>
+                            </td>
+                            <td>
+                                <span class="small">@(item.NextStatusCode ?? "-")</span>
+                            </td>
+                            <td>
+                                <span class="small">@(item.NextThresholdUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</span>
+                            </td>
+                            <td>
+                                <span class="small fw-semibold">@item.PreviewShiftSeconds</span>
+                            </td>
+                            <td class="pe-3">
+                                <div class="d-flex flex-column gap-2">
+                                    <form method="post" asp-page-handler="Advance" class="d-flex gap-2 align-items-center">
+                                        <input type="hidden" asp-for="Search" />
+                                        <input type="hidden" asp-for="Status" />
+                                        <input type="hidden" name="competitionId" value="@item.CompetitionId" />
+                                        <button type="submit" class="btn btn-sm @(canAdvance ? "btn-primary" : "btn-outline-secondary")" disabled="@(!canAdvance)">
+                                            Chạy advance demo
+                                        </button>
+                                    </form>
+                                    @if (item.IsActionBlocked)
+                                    {
+                                        <div class="text-danger small">@item.BlockingReason</div>
+                                    }
+                                    <div class="text-muted small">@item.PreviewNote</div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,355 @@
+@page "/Profile"
+@model licos_fe.Pages.Profile.ProfileModel
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+    Layout = "_DashboardLayout";
+}
+
+<!-- CropperJS -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+
+<style>
+    .profile-banner {
+        height: 280px;
+        background: linear-gradient(135deg, var(--clinical-blue-container), #4f46e5);
+        background-size: cover;
+        background-position: center;
+        border-radius: 1.5rem 1.5rem 0 0;
+    }
+    .profile-avatar-container {
+        width: 140px;
+        height: 140px;
+        margin-top: -70px;
+        background: var(--clinical-surface);
+        padding: 6px;
+        border-radius: 50%;
+        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+        z-index: 10;
+    }
+    .profile-avatar {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+        background-color: var(--clinical-bg);
+    }
+    .profile-card {
+        max-width: 900px;
+        margin: 0 auto;
+        border: 1px solid var(--clinical-border);
+        border-radius: 1.5rem;
+        background: var(--clinical-surface);
+    }
+    .icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .text-clinical-orange { color: #ea580c; }
+    .bg-clinical-orange-subtle { background-color: #ffedd5; }
+    #crop-modal {
+        background: rgba(0,0,0,0.75);
+        z-index: 1060;
+        backdrop-filter: blur(4px);
+    }
+</style>
+
+<div class="py-4 font-sans px-2">
+  <form method="post" enctype="multipart/form-data" class="profile-card shadow-sm position-relative transition-all">
+    
+    <div class="profile-banner position-relative overflow-hidden" 
+         style="@(!string.IsNullOrEmpty(Model.BackgroundUrl) ? $"background-image: url('{Model.BackgroundUrl}');" : "")">
+      <a href="javascript:history.back()" class="btn btn-light btn-sm rounded-circle position-absolute d-flex align-items-center justify-content-center shadow-sm" style="top: 24px; left: 24px; width: 40px; height: 40px; background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); color: white; border: none;">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+      
+      @if (!Model.IsViewingOtherUser) {
+      <button type="button" id="btn-edit-toggle" onclick="toggleEditMode(true)" class="view-mode-el btn btn-light btn-sm rounded-pill position-absolute d-flex align-items-center gap-2 shadow-sm" style="top: 24px; right: 24px; background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); color: white; border: none; padding: 0.5rem 1rem; z-index: 50;">
+        <span class="material-symbols-outlined fs-6">edit</span>
+        Chỉnh sửa hồ sơ
+      </button>
+
+      <button type="button" onclick="document.getElementById('BackgroundFile').click()" class="btn btn-dark btn-sm rounded-pill position-absolute d-flex align-items-center gap-2 shadow-sm mb-0" style="bottom: 16px; right: 24px; background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); border: none; padding: 0.4rem 0.8rem; cursor: pointer; z-index: 50;">
+        <span class="material-symbols-outlined fs-6" style="font-size: 16px;">photo_camera</span>
+        Đổi ảnh bìa
+      </button>
+      }
+    </div>
+
+    @if (!Model.IsViewingOtherUser) {
+        <input type="file" asp-for="BackgroundFile" class="visually-hidden" accept="image/*" id="BackgroundFile" style="position: absolute; left: -9999px;" />
+        <button type="submit" asp-page-handler="UploadBackground" id="btn-submit-bg" class="d-none"></button>
+    }
+
+    <!-- Content -->
+    <div class="px-4 px-md-5 pb-5 position-relative">
+      
+      <div class="profile-avatar-container position-relative">
+        <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "https://ui-avatars.com/api/?name=" + Uri.EscapeDataString(Model.FullName ?? "User") + "&background=0052CC&color=fff" : Model.AvatarUrl)" alt="Avatar" class="profile-avatar shadow-sm" />
+      </div>
+
+
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mt-2">
+        <div>
+          <div class="d-flex align-items-center gap-3">
+            <h1 class="view-mode-el h2 fw-bold mb-0 text-dark">@Model.FullName</h1>
+            <input asp-for="FullName" placeholder="Nhập họ và tên..." class="edit-mode-el d-none form-control form-control-lg fw-bold text-dark w-100 border-0 border-bottom border-primary rounded-0 px-2" style="max-width: 350px; background: #f8fafc;" />
+            
+            @{
+              var statusColor = Model.IsOnline ? "success" : "secondary";
+              var statusText = Model.IsOnline ? "Online" : "Offline";
+            }
+            <span class="view-mode-el badge rounded-pill bg-@statusColor-subtle text-@statusColor border border-@statusColor-subtle d-flex align-items-center gap-1 px-3 py-1 fw-bold">
+              <span class="rounded-circle bg-@statusColor @(Model.IsOnline ? "opacity-75" : "")" style="width: 8px; height: 8px; @(Model.IsOnline ? "animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;" : "")"></span>
+              @statusText
+            </span>
+
+            @if (Model.Role == "ORGANIZER" && !Model.IsViewingOtherUser)
+            {
+                <a href="/Chat" class="view-mode-el btn btn-primary btn-sm rounded-pill d-flex align-items-center gap-2 ms-2 shadow-sm px-3">
+                    <span class="material-symbols-outlined fs-6">chat</span>
+                    Nhắn Tin
+                </a>
+            }
+            
+            @if (!Model.IsViewingOtherUser || Model.IsContactPublic) {
+            <a href="/Member/MyCertificates@(Model.IsViewingOtherUser ? "?userId=" + Model.Id : "")" class="view-mode-el btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2 border-0" style="background-color: #059669;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="7" />
+                    <polyline points="8.21 13.84 7 23 12 20 17 23 15.79 13.88" />
+                </svg>
+                <span class="fw-bold">Chứng chỉ</span>
+            </a>
+            <a href="/Member/MyCompetitions@(Model.IsViewingOtherUser ? "?userId=" + Model.Id : "")" class="view-mode-el btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm rounded-pill px-3 py-2 border-0" style="background-color: #059669;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="7" />
+                    <polyline points="8.21 13.84 7 23 12 20 17 23 15.79 13.88" />
+                </svg>
+                <span class="fw-bold">Lịch sử cuộc thi</span>
+            </a>
+            }
+          </div>
+          <p class="view-mode-el text-muted mt-1 mb-0 fw-medium">@Model.Role</p>
+        </div>
+
+        <div class="edit-mode-el d-none d-flex gap-2 mt-3 mt-md-0">
+          <button type="button" onclick="toggleEditMode(false)" class="btn btn-light border rounded-pill d-flex align-items-center gap-2 px-4 py-2">
+            <span class="material-symbols-outlined fs-6">close</span>
+            Hủy
+          </button>
+          <button type="submit" asp-page-handler="UpdateProfile" class="btn btn-primary rounded-pill d-flex align-items-center gap-2 shadow-sm px-4 py-2">
+            <span class="material-symbols-outlined fs-6">save</span>
+            Lưu thay đổi
+          </button>
+        </div>
+      </div>
+
+      @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+      {
+        <div class="alert alert-success d-flex align-items-center gap-2 mt-4 rounded-3 shadow-sm border-0 bg-success-subtle text-success-emphasis" role="alert">
+          <span class="material-symbols-outlined">check_circle</span>
+          <div class="fw-medium">@Model.SuccessMessage</div>
+        </div>
+      }
+      @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+      {
+        <div class="alert alert-danger d-flex align-items-center gap-2 mt-4 rounded-3 shadow-sm border-0 bg-danger-subtle text-danger-emphasis" role="alert">
+          <span class="material-symbols-outlined">error</span>
+          <div class="fw-medium">@Model.ErrorMessage</div>
+        </div>
+      }
+
+      <hr class="my-5 text-muted" style="opacity: 0.15;">
+
+      <div class="row g-5">
+        <div class="col-md-6 d-flex flex-column gap-4">
+          <h6 class="text-muted fw-bold text-uppercase mb-0" style="letter-spacing: 1.5px; font-size: 0.75rem;">Thông tin liên lạc</h6>
+          
+          <div class="d-flex gap-3">
+            <div class="icon-box bg-primary-subtle text-primary">
+              <span class="material-symbols-outlined">mail</span>
+            </div>
+            <div class="flex-grow-1">
+              <p class="text-muted small fw-bold mb-1">Địa chỉ Email</p>
+              @if (Model.IsViewingOtherUser && !Model.IsContactPublic) {
+                 <p class="text-muted fst-italic mb-0 fw-medium">Đã ẩn</p>
+              } else {
+                 <p class="text-dark fw-bold mb-0">@Model.Email</p>
+              }
+              <p class="edit-mode-el d-none text-danger small fst-italic mt-1 mb-0">* Không thể thay đổi</p>
+              <input type="hidden" asp-for="Email" />
+            </div>
+          </div>
+
+          <div class="d-flex gap-3">
+            <div class="icon-box" style="background-color: #f3e8ff; color: #7e22ce;">
+              <span class="material-symbols-outlined">call</span>
+            </div>
+            <div class="flex-grow-1">
+              <p class="text-muted small fw-bold mb-1">Số điện thoại</p>
+              @if (Model.IsViewingOtherUser && !Model.IsContactPublic) {
+                 <p class="view-mode-el text-muted fst-italic mb-0 fw-medium">Đã ẩn</p>
+              } else {
+                 <p class="view-mode-el text-dark fw-bold mb-0">@(string.IsNullOrEmpty(Model.Contact) ? "Chưa cập nhật" : Model.Contact)</p>
+              }
+              <input asp-for="Contact" type="tel" pattern="[0-9+]*" maxlength="15" title="Chỉ chứa số và tối đa 1 dấu cộng" placeholder="Nhập số điện thoại..." class="edit-mode-el d-none form-control mt-1 rounded-3" />
+            </div>
+          </div>
+
+          @if (!Model.IsViewingOtherUser) {
+          <div class="d-flex gap-3 edit-mode-el d-none">
+             <div class="icon-box bg-secondary-subtle text-secondary">
+               <span class="material-symbols-outlined">visibility</span>
+             </div>
+             <div class="flex-grow-1 d-flex flex-column justify-content-center">
+               <div class="form-check form-switch fs-5 mb-0">
+                 <input class="form-check-input" type="checkbox" role="switch" id="IsContactPublic" asp-for="IsContactPublic">
+                 <label class="form-check-label fw-bold text-dark fs-6 ms-1 mt-1" for="IsContactPublic">Hiển thị thông tin liên hệ</label>
+               </div>
+               <p class="text-muted small mt-1 mb-0" style="font-size: 0.8rem;">Cho phép người khác xem Email và Số điện thoại.</p>
+             </div>
+          </div>
+          }
+        </div>
+
+        <div class="col-md-6 d-flex flex-column gap-4">
+          <h6 class="text-muted fw-bold text-uppercase mb-0" style="letter-spacing: 1.5px; font-size: 0.75rem;">Thông tin hệ thống</h6>
+          
+          <div class="d-flex gap-3">
+            <div class="icon-box bg-clinical-orange-subtle text-clinical-orange">
+              <span class="material-symbols-outlined">badge</span>
+            </div>
+            <div>
+              <p class="text-muted small fw-bold mb-1">Vai trò</p>
+              <p class="text-dark fw-bold mb-0">@Model.Role</p>
+              <p class="edit-mode-el d-none text-danger small fst-italic mt-1 mb-0">* Không thể thay đổi</p>
+            </div>
+          </div>
+
+          <div class="d-flex gap-3">
+            <div class="icon-box bg-success-subtle text-success">
+              <span class="material-symbols-outlined">verified_user</span>
+            </div>
+            <div>
+              <p class="text-muted small fw-bold mb-1">Trạng thái tài khoản</p>
+              <p class="text-dark fw-bold mb-0">@Model.Status</p>
+              <p class="edit-mode-el d-none text-danger small fst-italic mt-1 mb-0">* Không thể thay đổi</p>
+            </div>
+          </div>
+        </div>
+
+               
+            </div>
+
+    </form>
+</div>
+
+<div id="crop-modal" class="position-fixed top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center transition-all">
+  <div class="bg-white rounded-4 shadow-lg w-100 mx-3 overflow-hidden d-flex flex-column" style="max-width: 800px; max-height: 90vh;" id="crop-modal-content">
+    <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+      <h5 class="fw-bold text-dark mb-0 fs-5">Căn chỉnh ảnh bìa</h5>
+      <button type="button" onclick="closeCropModal()" class="btn-close"></button>
+    </div>
+    <div class="p-3 bg-secondary-subtle flex-grow-1 d-flex justify-content-center align-items-center" style="min-height: 50vh;">
+      <div class="w-100 h-100 bg-black d-flex justify-content-center align-items-center overflow-hidden rounded-3 shadow-sm">
+        <img id="crop-image" src="" alt="Ảnh để cắt" class="mw-100 mh-100 d-none">
+      </div>
+    </div>
+    <div class="px-4 py-3 border-top d-flex justify-content-end gap-3 bg-white">
+      <button type="button" onclick="closeCropModal()" class="btn btn-light border fw-medium rounded-pill px-4">Hủy</button>
+      <button type="button" onclick="cropAndUpload()" id="btn-crop-upload" class="btn btn-primary d-flex align-items-center gap-2 fw-medium rounded-pill shadow-sm px-4">
+        <span class="material-symbols-outlined fs-6">upload</span>
+        <span>Cập nhật & Tải lên</span>
+      </button>
+    </div>
+  </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<script>
+    function toggleEditMode(isEditing) {
+      const viewElements = document.querySelectorAll('.view-mode-el');
+      const editElements = document.querySelectorAll('.edit-mode-el');
+
+    if (isEditing) {
+      viewElements.forEach(el => el.classList.add('d-none'));
+      editElements.forEach(el => el.classList.remove('d-none'));
+    } else {
+      viewElements.forEach(el => el.classList.remove('d-none'));
+      editElements.forEach(el => el.classList.add('d-none'));
+    }
+  }
+
+  let cropper;
+  const bgInput = document.getElementById('BackgroundFile');
+  const cropModal = document.getElementById('crop-modal');
+  const cropImage = document.getElementById('crop-image');
+  const cropUploadBtn = document.getElementById('btn-crop-upload');
+  const btnSubmitBg = document.getElementById('btn-submit-bg');
+
+  if (bgInput) {
+    bgInput.addEventListener('change', function (e) {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          cropImage.src = event.target.result;
+          cropImage.classList.remove('d-none');
+          
+          cropModal.classList.remove('d-none');
+          cropModal.classList.add('d-flex');
+          
+          if (cropper) cropper.destroy();
+          cropper = new Cropper(cropImage, {
+            aspectRatio: 3 / 1, viewMode: 2, dragMode: 'move', autoCropArea: 1,
+            restore: false, guides: true, center: true, highlight: false,
+            cropBoxMovable: true, cropBoxResizable: true, toggleDragModeOnDblclick: false,
+          });
+        };
+        reader.readAsDataURL(files[0]);
+      }
+    });
+  }
+
+  function closeCropModal() {
+    cropModal.classList.remove('d-flex');
+    cropModal.classList.add('d-none');
+    if (cropper) { cropper.destroy(); cropper = null; }
+    bgInput.value = ''; 
+  }
+
+  function cropAndUpload() {
+    if (!cropper) return;
+    
+    const originalBtnContent = cropUploadBtn.innerHTML;
+    cropUploadBtn.disabled = true;
+    cropUploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Đang xử lý...';
+
+    cropper.getCroppedCanvas({
+      width: 1200, fillColor: '#fff', imageSmoothingEnabled: true, imageSmoothingQuality: 'high',
+    }).toBlob((blob) => {
+      if(!blob) { alert("Lỗi khi xử lý ảnh."); closeCropModal(); return; }
+
+      if(blob.size > 2 * 1024 * 1024) {
+         alert("Ảnh sau khi cắt vẫn quá 2MB. Vui lòng thử crop nhỏ lại hoặc chọn ảnh khác nén tốt hơn.");
+         cropUploadBtn.disabled = false; cropUploadBtn.innerHTML = originalBtnContent; return;
+      }
+
+      const file = new File([blob], 'banner-cropped.jpg', { type: "image/jpeg" });
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      bgInput.files = dataTransfer.files;
+      
+      btnSubmitBg.click();
+      cropUploadBtn.innerHTML = "Đang tải lên...";
+
+    }, 'image/jpeg', 0.85); 
+  }
+</script>
+}

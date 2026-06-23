@@ -1,0 +1,530 @@
+@page "{submissionId:guid}"
+@model licos_fe.Pages.Organizer.Submission.GradeModel
+
+@{
+    ViewData["Title"] = "Submission Grading";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+    ViewData["CompetitionId"] = Model.CompetitionId;
+}
+
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="~/css/grade.css" asp-append-version="true" />
+
+@section Styles {
+    <style>
+        .split-container { height: calc(100vh - 250px); min-height: 600px; display: flex; gap: 1.5rem; overflow: hidden;}
+        .col-submission { flex: 6; overflow-y: auto; padding-right: 0.5rem; }
+        .col-grading { flex: 4; overflow-y: auto; padding-left: 0.5rem; border-left: 1px solid #dee2e6; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+    </style>
+}
+
+@{
+    var total = Model.InputScores
+        .Where(x => x.RawScore.HasValue)
+        .Sum(x => x.RawScore.Value);
+
+    var maxTotal = Model.InputScores.Sum(x => x.MaxScore);
+
+    var pct = maxTotal > 0 ? (double)total / (double)maxTotal : 0;
+
+    var circumference = 188.5;
+    var offset = circumference - pct * circumference;
+
+}
+
+<!-- Header -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div class="lp-eyebrow">
+        <span class="lp-eyebrow-tag">Bài nộp</span>
+        <div class="lp-eyebrow-dot"></div>
+        <span class="lp-eyebrow-tag">Chấm điểm</span>
+    </div>
+
+    <div id="gradingViewActions">
+        <div class="d-flex align-items-center gap-3">
+            <a class="btn btn-light shadow-sm" asp-page="/Organizer/Submission/List"
+               asp-route-competitionId="@Model.CompetitionId">
+                <i class="bi bi-arrow-left me-2"></i>Quay lại danh sách
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Split Screen Layout -->
+<div class="main-layout">
+
+    <!-- LEFT PANEL -->
+    <div class="col-submission d-flex flex-column">
+
+        <!-- Toolbar -->
+        <div class="lp-toolbar">
+            <button class="lp-tab">Tổng quan</button>
+        </div>
+
+        <!-- Scroll content -->
+        <div class="lp-body">
+
+            <!-- Title -->
+            <h2 class="fw-bold mb-3">
+                @Model.SubmissionDetail?.Title
+            </h2>
+
+            <!-- Meta -->
+            <div class="lp-meta-row">
+                <span class="lp-badge lp-badge-time">
+                    <i class="bi bi-clock me-1"></i>
+                    Đã nộp: @TimeZoneDateTimeHelper.FormatForCurrentUser(Model.SubmissionDetail?.SubmittedAt, ViewContext.HttpContext, "MMM dd, yyyy HH:mm", "Không có")
+                </span>
+                @if (Model.SubmissionDetail?.AttachmentCount > 0)
+                {
+                    <span class="lp-badge lp-badge-attach">
+                        <i class="bi bi-link-45deg me-1"></i>
+                        @Model.SubmissionDetail.AttachmentCount
+                        Tệp đính kèm@(Model.SubmissionDetail.AttachmentCount > 1 ? "s" : "")
+                    </span>
+                }
+            </div>
+
+            <!-- Summary -->
+            <div class="lp-section-label">Mô tả</div>
+                <div class="lp-desc-card">  
+                <p class="lp-desc-text">
+                        @Model.SubmissionDetail?.Summary
+                    </p>
+                </div>  
+            <div class="lp-divider"></div>
+
+            <!-- Attached Files -->
+            <h2 class="lp-attach-title">Tệp đính kèm</h2>
+
+            <div class ="lp-links-grid">
+
+                <!-- Source Code -->
+                <div class="lp-link-block">
+                    <div class="lp-link-label">
+                        <i class="fa-brands fa-google-drive"></i>
+                        Link mã nguồn
+                    </div>
+                    <div class="lp-url-row">
+                        <i class="fa-brands fa-google-drive"></i>
+                        <input type="text"
+                               class="lp-url-text"
+                               id="sourceCodeUrl"
+                               value="@Model.SubmissionDetail?.SourceCodeUrl"
+                               readonly>
+                        <button class="lp-copy-btn" onclick="copyUrl('sourceCodeUrl', this)" title="Copy link" aria-label="Copy source code link">
+                            <i class="bi bi-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Demo -->
+                <div class="lp-link-block">
+                    <div class="lp-link-label">
+                        <!-- Globe icon -->
+                        <i class="bi bi-globe"></i>
+                        Link demo
+                        <span class="lp-link-optional">(tuỳ chọn)</span>
+                    </div>
+                    <div class="lp-url-row">
+                        <i class="bi bi-globe"></i>
+                        <input type="text"
+                               class="lp-url-text"
+                               id="demoUrl"
+                               value="@Model.SubmissionDetail?.DemoUrl"
+                               readonly>
+                        <button class="lp-copy-btn" onclick="copyUrl('demoUrl', this)" title="Copy link" aria-label="Copy demo link">
+                            <i class="bi bi-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                 <!-- Resource file -->
+                @* <div class="lp-resource-label">Tài nguyên đính kèm</div>
+                    @if (!string.IsNullOrEmpty(Model.SubmissionDetail?.ArtifactPath))
+                    {
+                        <a class="lp-file-card" href="@Model.SubmissionDetail.ArtifactPath" target="_blank">
+                            <div class="lp-file-icon-wrap">
+                                <!-- File download icon -->
+                                <div class="lp-file-icon-wrap">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                                              stroke="#e8622a" stroke-width="1.5" stroke-linejoin="round" />
+                                        <polyline points="14,2 14,8 20,8" stroke="#e8622a" stroke-width="1.5" stroke-linejoin="round" />
+                                        <line x1="12" y1="18" x2="12" y2="12" stroke="#e8622a" stroke-width="1.5" stroke-linecap="round" />
+                                        <polyline points="9,15 12,18 15,15" stroke="#e8622a" stroke-width="1.5"
+                                                  stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+
+                                </div>
+                            </div>
+                            <div class="lp-file-info">
+                                <div class="lp-file-name">lab-bot-cli-v2.zip</div>
+                                <div class="lp-file-sub"> @Model.SubmissionDetail.ArtifactPath</div>
+                            </div>
+                            <div class="lp-file-arrow">
+                                <!-- Chevron right -->
+                                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path d="M6 12l4-4-4-4" stroke="currentColor" stroke-width="1.5"
+                                          stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </div>
+                        </a>
+                    }
+                </div> *@
+
+            </div>
+
+        </div>
+
+    </div>
+<!-- Right Panel: Grading Form -->
+    <!-- ── Right Panel ── -->
+    <form id="gradeForm" method="post" asp-page-handler="Submit">
+        <div class="right-panel">
+            <div class="right-header">
+                <div class="right-header-top">
+                    <div class="right-title">Phiếu chấm điểm</div>
+                    <div class="score-ring-wrap">
+                        <div class="score-ring">
+                            <svg viewBox="0 0 68 68">
+                                <circle class="track" cx="34" cy="34" r="30" />
+
+                                <circle class="fill" id="ringFill" cx="34" cy="34" r="30" style="stroke-dashoffset:@offset" />
+                            </svg>
+                            <div class="score-ring-text">
+                                <div class="score-number" id="ringNum">@total</div>
+                                <div class="score-denom">/ @maxTotal</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mini progress bars -->
+                <div class="progress-bars">
+                    @for (int i = 0; i < Model.InputScores.Count; i++)
+                    {
+                        <div class="prog-row">
+                            <span class="prog-label">@Model.InputScores[i].CriterionName</span>
+
+                            <div class="prog-bar-wrap">
+                                <div class="prog-bar-fill"
+                                     data-idx="@i"
+                                     style="width:@(
+                                     Model.InputScores[i].RawScore.HasValue && Model.InputScores[i].MaxScore > 0
+                                     ? (Model.InputScores[i].RawScore.Value * 100 / Model.InputScores[i].MaxScore) + "%"
+                                     : "0%" )">
+                                        </div>
+                             </div>
+
+                            <span class="prog-val" data-idx="@i">
+                                @(Model.InputScores[i].RawScore.HasValue && Model.InputScores[i].MaxScore > 0
+                                ? Model.InputScores[i].RawScore + "/" + Model.InputScores[i].MaxScore
+                                : "—/" + Model.InputScores[i].MaxScore)
+                            </span>
+                        </div>
+                    }
+               
+                </div>
+            </div>
+
+            <div class="right-body">
+                <div class="criteria-header">Tiêu chí chấm điểm</div>
+                  @for (int i = 0; i < Model.InputScores.Count; i++)
+                    {
+                        <div class="criterion-card">
+                            <div class="criterion-top">
+                                <div class="criterion-info">
+                                    <h6>@Model.InputScores[i].CriterionName</h6>
+                                    <p>@Model.InputScores[i].Description</p>
+                                </div>
+
+                                <div class="score-input-group">
+                                    <button type="button" class="score-spinner-btn" onclick="adjustScore(@i, -1)"><i class="bi bi-dash"></i></button>
+                                    <input type="hidden" asp-for="InputScores[@i].CriterionId" />                  
+
+                                    <input class="score-field score-input"
+                                           data-idx="@i"
+                                           asp-for="InputScores[@i].RawScore"
+                                           type="number"
+                                           min="0"
+                                           max="@Model.InputScores[i].MaxScore"
+                                           placeholder="—"
+                                           oninput="onScoreInput(@i)" />
+
+                                    <button type="button" class="score-spinner-btn" onclick="adjustScore(@i, 1)"><i class="bi bi-plus"></i></button>
+                                    <span class="score-max">/ @Model.InputScores[i].MaxScore</span>
+                                </div>
+                            </div>
+                            <div class="criterion-bottom">
+                                <textarea class="feedback-input"
+                                          asp-for="InputScores[@i].Comment"
+                                          rows="1"
+                                          placeholder="Nhận xét..."></textarea>
+                            </div>
+                        </div>
+                    }
+             </div>
+            <input type="hidden" asp-for="CompetitionId" />
+            <input type="hidden" asp-for="SubmissionId" />
+            <input type="hidden" asp-for="IsGraded" />
+            <input type="hidden" asp-for="AppealCaseId" />
+            <input type="hidden" asp-for="ReturnUrl" />
+            <input type="hidden" asp-for="SubmissionDetail.LatestVersionId" />
+
+            <div class="right-footer">
+
+                @if (Model.AppealCaseId.HasValue && Model.AppealCaseId != Guid.Empty)
+                {
+                    <!-- Có khiếu nại -->
+                    <button id="btnUpdateGrade" type="submit" class="btn-save btn-warning">
+                        <i class="bi bi-arrow-repeat"></i> Cập nhật điểm
+                    </button>
+                }
+                else
+                {
+                    <!-- Bình thường -->
+                    <button id="btnSubmitGrade" type="submit" class="btn-save">
+                        <i class="bi bi-check2-circle"></i> Gửi điểm
+                    </button>
+                }
+
+            </div>
+        </div>
+    
+        </form>
+</div>
+
+
+<!-- Toast -->
+<div class="toast" id="toast">
+    <i class="bi bi-check-circle-fill" id="toastIcon"></i>
+    <span id="toastMsg">Đã lưu điểm!</span>
+</div>
+
+<div class="modal fade" id="confirmSubmitGradeModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <!-- Header -->
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="confirmModalTitle">
+                    <i class="bi bi-check2-circle me-2"></i>
+                    Xác nhận
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- Body -->
+            <div class="modal-body">
+
+                <!-- Info -->
+                <div class="detail-box mb-3">
+                    <div class="detail-label">Hành động</div>
+                    <div class="fw-semibold small" id="confirmSubmitText"></div>
+                </div>
+
+                <!-- Score preview -->
+                <div id="scorePreviewBox" class="score-change-box">
+                    <i class="bi bi-bar-chart-fill"></i>
+                    <span>
+                        Tổng điểm:
+                        <b id="confirmTotalScore">0</b>
+                    </span>
+                </div>
+
+            </div>
+
+            <!-- Footer -->
+            <div class="modal-footer">
+                <button class="btn btn-outline-secondary px-4 rounded-pill" data-bs-dismiss="modal">
+                    Hủy bỏ
+                </button>
+
+                <button id="confirmSubmitGradeBtn"
+                        class="btn px-4 rounded-pill fw-bold shadow-sm">
+                    <i class="bi bi-check2-circle me-1"></i>
+                    <span id="confirmBtnText">Xác nhận</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+    <script>
+        const maxScores = @Html.Raw(Json.Serialize(Model.InputScores.Select(x => x.MaxScore)));
+        let scores = @Html.Raw(Json.Serialize(Model.InputScores.Select(x => x.RawScore ?? 0)));
+
+        function getTotal() {
+            return scores.reduce((s, v) => s + (v !== null ? v : 0), 0);
+        }
+
+        function getMaxTotal() {
+            return maxScores.reduce((a, b) => a + b, 0);
+        }
+
+        function getInput(idx) {
+            return document.querySelector(`.score-input[data-idx="${idx}"]`);
+        }
+
+        // UPDATE UI
+        function updateUI() {
+            const total = getTotal();
+            const maxTotal = getMaxTotal();
+
+            const pct = maxTotal > 0 ? total / maxTotal : 0; 
+
+            const circumference = 188.5;
+            const offset = circumference - pct * circumference;
+
+            const ring = document.getElementById('ringFill');
+            ring.style.strokeDashoffset = offset;
+        
+            ring.className = 'fill';
+            if (pct >= 0.8) ring.classList.add('great');
+            else if (pct >= 0.6) ring.classList.add('good');
+
+            document.getElementById('ringNum').textContent = total;
+
+            scores.forEach((v, i) => {
+
+                const bar = document.querySelector(`.prog-bar-fill[data-idx="${i}"]`);
+                const val = document.querySelector(`.prog-val[data-idx="${i}"]`);
+
+                if (!bar || !val) return;
+
+                const max = maxScores[i];
+
+                if (v !== null && max > 0) {
+                    const percent = (v / max) * 100;
+
+                    bar.style.width = percent + '%';
+                    val.textContent = `${v}/${max}`;
+                } else {
+                    bar.style.width = '0%';
+                    val.textContent = `—/${max}`;
+                }
+            });
+        }
+
+        // INPUT
+        function onScoreInput(idx) {
+            const input = getInput(idx);
+            if (!input) return;
+
+            let v = input.value;
+
+            if (v === "") {
+                scores[idx] = null;
+            } else {
+                v = parseInt(v);
+
+                if (isNaN(v)) {
+                    scores[idx] = null;
+                } else {
+                    v = Math.max(0, Math.min(maxScores[idx], v));
+                    input.value = v;
+                    scores[idx] = v;
+                }
+            }
+
+            updateUI();
+        }
+
+        // Button + -
+        function adjustScore(idx, delta) {
+            const input = getInput(idx);
+            if (!input) return; 
+
+            let current = scores[idx] ?? 0;
+            let next = Math.max(0, Math.min(maxScores[idx], current + delta));
+
+            input.value = next;
+            scores[idx] = next;
+
+            updateUI();
+        }
+
+
+        function copyUrl(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const val = input.value;
+            if (!val) return;
+              navigator.clipboard.writeText(val).then(() => {
+                btn.classList.add('copied');
+                btn.innerHTML = '<i class="bi bi-check-lg fs-6"></i>';
+                setTimeout(() => {
+                  btn.classList.remove('copied');
+                  btn.innerHTML = '<i class="bi bi-copy fs-6"></i>';
+                }, 1500);
+              });
+            }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            scores = scores.map(v => (v === null ? null : Number(v)));
+
+            const btnSubmit = document.getElementById("btnSubmitGrade");
+            const btnUpdate = document.getElementById("btnUpdateGrade");
+
+            const confirmBtn = document.getElementById("confirmSubmitGradeBtn");
+            const form = document.getElementById("gradeForm");
+
+            const modal = new bootstrap.Modal(document.getElementById("confirmSubmitGradeModal"));
+
+            const confirmText = document.getElementById("confirmSubmitText");
+            const confirmScore = document.getElementById("confirmTotalScore");
+            const confirmTitle = document.getElementById("confirmModalTitle");
+            const confirmBtnText = document.getElementById("confirmBtnText");
+
+            function openModal(isUpdate) {
+                // set nội dung
+                if (isUpdate) {
+                    confirmTitle.innerHTML = `<i class="bi bi-arrow-repeat me-2"></i> Xác nhận cập nhật`;
+                    confirmText.textContent = "Bạn có chắc chắn muốn cập nhật điểm cho bài nộp này?";
+                    confirmBtnText.textContent = "Cập nhật";
+
+                    confirmBtn.className = "btn btn-warning px-4 rounded-pill fw-bold shadow-sm";
+                } else {
+                    confirmTitle.innerHTML = `<i class="bi bi-check2-circle me-2"></i> Xác nhận gửi điểm`;
+                    confirmText.textContent = "Bạn có chắc chắn muốn gửi điểm cho bài nộp này?";
+                    confirmBtnText.textContent = "Gửi điểm";
+
+                    confirmBtn.className = "btn btn-success px-4 rounded-pill fw-bold shadow-sm";
+                }
+
+                // set điểm
+                confirmScore.textContent = getTotal();
+
+                modal.show();
+            }
+
+            // Submit
+            if (btnSubmit) {
+                btnSubmit.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    openModal(false);
+                });
+            }
+
+            // Update
+            if (btnUpdate) {
+                btnUpdate.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    openModal(true);
+                });
+            }
+
+            // Confirm
+            confirmBtn.addEventListener("click", function () {
+                form.submit();
+            });
+
+            updateUI();
+        });
+    </script>

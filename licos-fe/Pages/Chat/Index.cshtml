@@ -1,0 +1,1221 @@
+﻿@page
+@model licos_fe.Pages.Chat.IndexModel
+@{
+    ViewData["Title"] = "";
+}
+<link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
+
+<div class="chat-page">
+
+    <!-- ══ CONVERSATION LIST ══ -->
+    <div class="conv-list">
+        <div class="conv-list-header">
+            <h2>Tin nhắn</h2>
+        </div>
+        <div class="conv-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input type="text" placeholder="Tìm cuộc trò chuyện…" oninput="filterConvList(this.value)">
+        </div>
+        <div class="conv-items" id="conversationList"></div>
+    </div>
+
+    <!-- ══ CHAT AREA ══ -->
+    <div class="chat-area" id="chatArea">
+
+        <!-- Empty state -->
+        <div class="chat-empty" id="chatEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <p>Chọn cuộc trò chuyện để bắt đầu</p>
+        </div>
+
+        <!-- Active Chat -->
+        <div id="activeChatArea" class="chat-active hidden">
+
+            <!-- Header -->
+            <div class="chat-header" id="chatHeader">
+                <!-- rendered by JS -->
+            </div>
+
+            <!-- Messages -->
+            <div class="messages-area" id="messagesArea"></div>
+
+            <!-- restrictd notice bar (chỉ hiện khi chính user đang bị restrict) -->
+            <div class="restrictd-notice-bar" id="restrictdNoticeBar" style="display:none">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+                Bạn đã bị cấm chat. Quyền chat sẽ được khôi phục lúc
+                <strong id="restrictdUntilTime"></strong>
+            </div>
+
+            <!-- Input bar -->
+            <div class="input-bar">
+                <div class="input-wrapper">
+                    <textarea class="msg-input" id="messageInput"
+                              placeholder="Nhập tin nhắn…"
+                              onkeydown="handleKey(event)"
+                              oninput="autoResize(this); notifyTyping()"></textarea>
+                </div>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ══ RIGHT SIDEBAR – MEMBER LIST ══ -->
+    <div class="right-sidebar collapsed" id="rightSidebar">
+        <div class="members-header">
+            <div class="members-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Thành viên
+                <span class="member-count-badge" id="memberCountBadge">4</span>
+            </div>
+        </div>
+        <div class="member-list" id="memberList">
+            <!-- rendered by renderMemberList() -->
+        </div>
+    </div>
+
+</div>
+
+<!-- ══ Restrict MODAL ══ -->
+<div class="restrict-overlay" id="restrictOverlay" style="display:none" onclick="handleRestrictOverlayClick(event)">
+    <div class="restrict-modal" onclick="event.stopPropagation()">
+        <div class="restrict-modal-header">
+            <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+                Tắt quyền chat
+            </h3>
+            <button class="restrict-close-btn" onclick="closeRestrictModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="restrict-modal-body">
+            <!-- Target user card -->
+            <div class="restrict-user-card">
+                <div class="mu-avatar" id="restrictTargetAvatar"></div>
+                <div class="mu-name" id="restrictTargetName"></div>
+            </div>
+
+            <div class="restrict-field-label">Thời gian restrict</div>
+
+            <div class="restrict-radio-grid">
+                <label class="restrict-radio-opt selected" id="restrictOpt20" onclick="pickRestrictDuration(this,'20')">
+                    <input type="radio" name="restrictDur" value="20" checked> 20 phút
+                </label>
+                <label class="restrict-radio-opt" id="restrictOpt30" onclick="pickRestrictDuration(this,'30')">
+                    <input type="radio" name="restrictDur" value="30"> 30 phút
+                </label>
+                <label class="restrict-radio-opt" id="restrictOpt60" onclick="pickRestrictDuration(this,'60')">
+                    <input type="radio" name="restrictDur" value="60"> 1 giờ
+                </label>
+                <label class="restrict-radio-opt full" id="restrictOptCustom" onclick="pickRestrictDuration(this,'custom')">
+                    <input type="radio" name="restrictDur" value="custom"> Tùy chỉnh…
+                </label>
+            </div>
+
+            <div class="restrict-custom-wrap" id="restrictCustomWrap">
+                <div class="restrict-custom-row">
+                    <input type="number" id="restrictCustomMin" min="1" max="1440"
+                           placeholder="Nhập số phút" oninput="validateRestrictCustom(this)">
+                    <span>phút (1–1440)</span>
+                </div>
+            </div>
+            <div class="restrict-err-text" id="restrictErrText">Vui lòng nhập từ 1 đến 1440 phút.</div>
+        </div>
+
+        <div class="restrict-modal-footer">
+            <button class="btn-restrict-cancel" onclick="closeRestrictModal()">
+                Hủy
+            </button>
+            <button class="btn-restrict-confirm" onclick="confirmRestrictChat()">Xác nhận cấm gửi tin nhắn</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══ TOAST STACK ══ -->
+<div class="toast-stack" id="toastStack"></div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script>
+        // =============================================================
+        // GLOBAL STATE
+        // =============================================================
+        const COLORS = ['#1a56db','#7c3aed','#059669','#dc2626','#d97706','#0891b2'];
+        const getColor = i => COLORS[i % COLORS.length];
+
+        let currentConversationId = null;
+        let connection = null;
+
+        const BASE_URL = (licosConfig.backendBaseUrl || "").replace(/\/$/, "");
+
+        window.currentUserId = null;
+        let memberList = [];
+
+        // Member list (demo + sẽ load từ API thực tế)
+        async function loadMembers(conversationId) {
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/${conversationId}/participants`, {
+                    credentials: 'include'
+                });
+
+                if (!res.ok) throw new Error('Load members failed');
+
+                const data = await res.json();
+
+               const list = Array.isArray(data) ? data : (data.data ?? []);
+
+                memberList = list.map(u => ({
+                    userId: u.userId,
+                    name: u.fullName,
+                    avatarUrl: u.avatarUrl ?? null,
+                    initials: (u.fullName || '?')
+                        .split(' ')
+                        .map(x => x[0])
+                        .join('')
+                        .substring(0, 2)
+                        .toUpperCase(),
+                     color: getColor(Math.floor(Math.random() * 100)),
+                    online: !!u.isOnline,   
+                    role: u.role ?? 'member',
+                    isrestrictd: u.isrestrictd ?? false,
+                    restrictdUntil: u.chatRestrictedUntil ? new Date(u.chatRestrictedUntil) : null
+                }));
+
+                renderMemberList();
+
+            } catch (err) {
+                console.error('loadMembers error', err);
+                 memberList = [];
+            }
+        }
+
+        let conversations = [];
+        let restrictDurationSelected = '20';
+        let restrictTargetUserId = null;
+        let markReadTimeout = null;
+        let countdownInterval = null;
+
+        // =============================================================
+        // INIT
+        // =============================================================
+        async function initApp() {
+            await getMe();
+            await loadConversations();
+            await initSignalR();
+            startCountdownTicker();
+        }
+
+        async function getMe() {
+            try {
+                const res = await fetch(`${BASE_URL}/api/score/me`, { credentials: 'include' });
+                if (!res.ok) return;
+                const data = await res.json();
+                window.currentUserId = data.userId;
+                window.currentUserAvatarUrl = data.avatarUrl;
+            } catch (e) { console.error('getMe failed', e); }
+        }
+
+        function renderAvatar(m) {
+            if (m.avatarUrl) {
+                return `<img src="${m.avatarUrl}" style="width:40px;height:40px;border-radius:10px;object-fit:cover"/>`;
+            }
+            return `<div style="width:40px;height:40px;border-radius:10px;
+                        display:flex;align-items:center;justify-content:center;
+                        background:${m.color};color:#fff;font-weight:600">
+                        ${m.initials}
+                    </div>`;
+        }
+
+        // =============================================================
+        // LOAD CONVERSATIONS
+        // =============================================================
+        async function loadConversations() {
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/conversations`, { credentials: 'include' });
+                const data = await res.json();
+                conversations = data.map((c, i) => {
+                    const name = c.titleDisplayName || c.title || 'Unknown';
+                     const safeName = name || 'Unknown';
+                    return {
+                        id: c.conversationId,
+                        name: safeName,
+                        initials: safeName.split(' ').map(x => x[0]).join('').substring(0,2).toUpperCase(),
+                        color: getColor(i),
+                        online: false,
+                        badge: c.unreadCount || 0,
+                        time: formatTime(c.lastMessageTime),
+                        preview: c.lastMessage || 'Chưa có tin nhắn'
+                    };
+                });
+            } catch (e) { console.error('loadConversations failed', e); }
+            renderConvList();
+        }
+
+        // =============================================================
+        // RENDER CONVERSATION LIST
+        // =============================================================
+        function renderConvList(filter = '') {
+            const el = document.getElementById('conversationList');
+            el.innerHTML = conversations
+                .filter(c => c.name.toLowerCase().includes(filter.toLowerCase()))
+                .map(c => `
+                    <div class="conv-item ${c.id === currentConversationId ? 'active' : ''}"
+                         onclick="selectConversation('${c.id}')">
+                        <div class="conv-avatar" style="background:${c.color}">
+                            ${c.initials}
+                            ${c.online ? '<span class="online-dot"></span>' : ''}
+                        </div>
+                        <div class="conv-body">
+                            <div class="conv-name">${c.name}</div>
+                            <div class="conv-preview">${c.preview}</div>
+                        </div>
+                        <div class="conv-meta">
+                            <div class="conv-time">${c.time}</div>
+                            ${c.badge > 0 ? `<div class="conv-badge">${c.badge}</div>` : ''}
+                        </div>
+                    </div>`).join('');
+        }
+
+        function filterConvList(val) { renderConvList(val); }
+
+        // =============================================================
+        // SELECT CONVERSATION
+        // =============================================================
+        async function selectConversation(conversationId) {
+            currentConversationId = conversationId;
+            const conv = conversations.find(c => c.id == conversationId);
+
+            document.getElementById('chatEmpty').style.display = 'none';
+            document.getElementById('activeChatArea').style.display = 'flex';
+
+            // Render header với nút Thành viên
+            document.getElementById('chatHeader').innerHTML = `
+                <div class="chat-header-avatar" style="background:${conv.color}">${conv.initials}</div>
+                <div class="chat-header-info">
+                    <h3>${conv.name}</h3>
+                </div>
+                <div class="chat-header-actions">
+                    <button class="members-toggle-btn active" id="toggleMembersBtn" onclick="toggleMemberSidebar()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                        Thành viên
+                        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <polyline points="15 18 9 12 15 6"/>
+                        </svg>
+                    </button>
+                </div>`;
+
+            document.getElementById('messagesArea').innerHTML = '';
+
+            if (connection) await connection.invoke('JoinConversation', conversationId);
+
+            await loadMessages();
+            debounceMarkRead(conversationId);
+            // renderMemberList();
+            await loadMembers(conversationId);
+            // Mở sidebar khi chọn conversation
+            openMemberSidebar();
+        }
+
+        // =============================================================
+        // MEMBER SIDEBAR TOGGLE
+        // =============================================================
+        function toggleMemberSidebar() {
+            const sidebar = document.getElementById('rightSidebar');
+            const btn = document.getElementById('toggleMembersBtn');
+            sidebar.classList.toggle('collapsed');
+            if (btn) btn.classList.toggle('active');
+        }
+
+        function openMemberSidebar() {
+            const sidebar = document.getElementById('rightSidebar');
+            const btn = document.getElementById('toggleMembersBtn');
+            sidebar.classList.remove('collapsed');
+            if (btn) btn.classList.add('active');
+        }
+
+        // =============================================================
+        // RENDER MEMBER LIST
+        // =============================================================
+        function renderMemberList() {
+            const online  = memberList.filter(m => m.online);
+            const offline = memberList.filter(m => !m.online);
+
+            let html = '';
+            if (online.length) {
+                html += `<div class="member-section-label">Trực tuyến — ${online.length}</div>`;
+                html += online.map(m => memberItemHtml(m)).join('');
+            }
+            if (offline.length) {
+                html += `<div class="member-section-label" style="margin-top:8px">Ngoại tuyến — ${offline.length}</div>`;
+                html += offline.map(m => memberItemHtml(m)).join('');
+            }
+            document.getElementById('memberList').innerHTML = html;
+            document.getElementById('memberCountBadge').textContent = memberList.length;
+        }
+
+        function memberItemHtml(m) {
+            const isMe = String(m.userId) === String(window.currentUserId);
+            const role = (m.role || '').toLowerCase();
+            const isOrganizer = role === 'organizer';
+
+            const currentUser = memberList.find(x => String(x.userId) === String(window.currentUserId));
+            const currentRole = (currentUser?.role || '').toLowerCase();
+            const isCurrentUserOrganizer = currentRole === 'organizer';
+
+            const timeLeft = m.isrestrictd && m.restrictdUntil
+                ? formatCountdown(m.restrictdUntil - Date.now())
+                : '';
+
+            const ROLE_TEXT = {
+                organizer: 'Ban tổ chức',
+                admin: 'Quản trị viên',
+                mentor: 'Cố vấn',
+                member: 'Thành viên'
+            };
+
+            const roleText = ROLE_TEXT[role] || 'Thành viên';
+
+            const roleSubtext = m.isrestrictd
+                ? `${roleText} · <span class="member-countdown" id="cd-${m.userId}">${timeLeft}</span>`
+                : roleText;
+
+            const starIcon = isOrganizer ? `
+                <svg style="width:13px;height:13px;color:#f59e0b;flex-shrink:0" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/>
+                </svg>` : '';
+
+            const avatarHtml = `
+                <div class="avatar-wrapper">
+                    ${
+                        m.avatarUrl
+                            ? `<img src="${m.avatarUrl}" class="avatar-img"/>`
+                            : `<div class="avatar-fallback" style="background:${m.color}">
+                                    ${m.initials}
+                               </div>`
+                    }
+                  <span class="m-status-dot ${m.online ? 'online' : 'offline'}"></span>
+                </div>
+            `;
+
+            const restrictTag = m.isrestrictd ? `
+                <span class="member-restrictd-tag">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <line x1="5" y1="5" x2="19" y2="19"/>
+                        </svg>
+                    Cấm gửi tin nhắn
+                </span>` : '';
+
+            const actionBtnHtml = !isMe ? `
+            <button class="member-action-btn" onclick="openMemberMenu('${m.userId}', event)" title="Tùy chọn">
+                <svg viewBox="0 0 20 4" fill="currentColor" width="16" height="16">
+                    <circle cx="2"  cy="2" r="1.8"/>
+                    <circle cx="10" cy="2" r="1.8"/>
+                    <circle cx="18" cy="2" r="1.8"/>
+                </svg>
+            </button>
+        ` : '';
+
+           const dropdownHtml = `
+            <div class="member-dropdown" id="mdrop-${m.userId}">
+             ${isCurrentUserOrganizer ? `
+                ${m.isrestrictd ? `
+                    <button class="success" onclick="unrestrictUser('${m.userId}');closeMemberMenu('${m.userId}')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h10"/>
+                                <polyline points="16 3 21 3 21 8"/>
+                                <line x1="21" y1="3" x2="15" y2="9"/>
+                            </svg>
+                         Gỡ cấm chat
+                    </button>
+                    ` : `
+                    <button onclick="openRestrictModal('${m.userId}');closeMemberMenu('${m.userId}')">
+                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                <line x1="17" y1="9" x2="23" y2="15"/>
+                                <line x1="23" y1="9" x2="17" y2="15"/>
+                            </svg>
+                        Tắt quyền chat
+                    </button>
+                    `}                  
+                 ` : ''}
+
+                <button onclick="viewProfile('${m.userId}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                    Xem hồ sơ
+                </button>
+               
+            </div>
+        `;
+
+
+            return `
+                <div class="member-item ${m.isrestrictd ? 'is-restrictd' : ''}" id="mi-${m.userId}">
+
+                    ${avatarHtml}
+
+                    <div class="m-info">
+                        <div class="m-name">
+                            <span class="m-name-text"> ${isMe ? 'Bạn' : m.name}</span>
+                            ${starIcon}
+                            ${restrictTag}
+                        </div>
+                        <div class="m-role">${roleSubtext}</div>
+                    </div>
+
+                    ${actionBtnHtml}
+                    ${dropdownHtml}
+
+                </div>
+            `;
+        }
+        // =============================================================
+        // MEMBER DROPDOWN
+        // =============================================================
+        function openMemberMenu(userId, e) {
+            e.stopPropagation();
+            document.querySelectorAll('.member-dropdown.open').forEach(d => {
+                if (d.id !== `mdrop-${userId}`) d.classList.remove('open');
+            });
+            document.getElementById(`mdrop-${userId}`)?.classList.toggle('open');
+        }
+
+        function closeMemberMenu(userId) {
+            document.getElementById(`mdrop-${userId}`)?.classList.remove('open');
+        }
+
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.member-dropdown.open').forEach(d => d.classList.remove('open'));
+        });
+
+        // =============================================================
+        // restrict FLOW
+        // =============================================================
+        function openRestrictModal(userId) {
+            restrictTargetUserId = userId;
+            const m = memberList.find(x => x.userId === userId);
+            if (!m) return;
+
+            // Điền thông tin user vào modal
+                const avatarEl = document.getElementById('restrictTargetAvatar');
+                const nameEl = document.getElementById('restrictTargetName');
+
+                if (!avatarEl || !nameEl) {
+                    console.error("Restrict modal DOM not found");
+                    return;
+                }
+
+                avatarEl.innerHTML = renderAvatar(m);
+                nameEl.textContent = m.name;
+
+            // Reset
+            restrictDurationSelected = '20';
+            document.querySelectorAll('.restrict-radio-opt').forEach(r => r.classList.remove('selected'));
+            document.getElementById('restrictOpt20').classList.add('selected');
+            document.getElementById('restrictOpt20').querySelector('input').checked = true;
+            document.getElementById('restrictCustomWrap').classList.remove('open');
+            document.getElementById('restrictCustomMin').value = '';
+            document.getElementById('restrictCustomMin').classList.remove('err');
+            document.getElementById('restrictErrText').classList.remove('show');
+
+            document.getElementById('restrictOverlay').style.display = 'flex';
+        }
+
+        function closeRestrictModal() {
+            document.getElementById('restrictOverlay').style.display = 'none';
+        }
+
+        function handleRestrictOverlayClick(e) {
+            if (e.target === document.getElementById('restrictOverlay')) closeRestrictModal();
+        }
+
+        function pickRestrictDuration(el, val) {
+            document.querySelectorAll('.restrict-radio-opt').forEach(r => r.classList.remove('selected'));
+            el.classList.add('selected');
+            restrictDurationSelected = val;
+            const cw = document.getElementById('restrictCustomWrap');
+            const errTxt = document.getElementById('restrictErrText');
+            if (val === 'custom') {
+                cw.classList.add('open');
+            } else {
+                cw.classList.remove('open');
+                document.getElementById('restrictCustomMin').classList.remove('err');
+                errTxt.classList.remove('show');
+            }
+        }
+
+        function validateRestrictCustom(el) {
+            const v = parseInt(el.value);
+            const valid = el.value !== '' && !isNaN(v) && v >= 1 && v <= 1440;
+            el.classList.toggle('err', !valid);
+            document.getElementById('restrictErrText').classList.toggle('show', !valid);
+        }
+
+        async function confirmRestrictChat() {
+            let mins;
+
+            if (restrictDurationSelected === 'custom') {
+                const ci = document.getElementById('restrictCustomMin');
+                mins = parseInt(ci.value);
+
+                if (!mins || mins < 1 || mins > 1440) {
+                    ci.classList.add('err');
+                    document.getElementById('restrictErrText').classList.add('show');
+                    return;
+                }
+            } else {
+                mins = parseInt(restrictDurationSelected);
+            }
+
+            const m = memberList.find(x => x.userId === restrictTargetUserId);
+            if (!m) return;
+
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/restrict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        conversationId: currentConversationId,
+                        targetUserId: restrictTargetUserId,
+                        durationMinutes: mins
+                    })
+                });
+
+                if (!res.ok) throw new Error('Restrict failed');
+
+                const until = new Date(Date.now() + mins * 60000);
+
+                m.isrestrictd = true;
+                m.restrictdUntil = until;
+
+                const untilStr = until.toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                appendSystemMsg(`${m.name} đã bị hạn chế gửi tin nhắn đến ${untilStr}`);
+                renderMemberList();
+                showToast(`${m.name} đã bị hạn chế gửi tin nhắn đến ${untilStr}`, 'red');
+
+                closeRestrictModal();
+
+            } catch (err) {
+                console.error(err);
+                showToast('Restrict chat thất bại', 'red');
+            }
+        }
+
+        async function unrestrictUser(userId) {
+            const m = memberList.find(x => x.userId === userId);
+            if (!m) return;
+
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/unrestrict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        conversationId: currentConversationId,
+                        targetUserId: userId
+                    })
+                });
+
+                if (!res.ok) throw new Error('Unrestrict failed');
+
+                m.isrestrictd = false;
+                m.restrictdUntil = null;
+
+                appendSystemMsg(`${m.name} đã được mở lại quyền gửi tin nhắn.`);
+                renderMemberList();
+                showToast(`${m.name} đã được mở lại quyền gửi tin nhắn.`, 'green');
+
+            } catch (err) {
+                console.error(err);
+                showToast('Mở lại quyền gửi tin nhắn thất bại', 'red');
+            }
+        }
+
+        // =============================================================
+        // SYSTEM MSG
+        // =============================================================
+        function appendSystemMsg(text) {
+            const area = document.getElementById('messagesArea');
+            const el = document.createElement('div');
+            el.className = 'system-msg';
+            el.textContent = text;
+            area.appendChild(el);
+            area.scrollTop = area.scrollHeight;
+        }
+
+        // =============================================================
+        // COUNTDOWN TICKER
+        // =============================================================
+        function startCountdownTicker() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            countdownInterval = setInterval(() => {
+                memberList.forEach(m => {
+                    if (!m.isrestrictd || !m.restrictdUntil) return;
+                    const diff = m.restrictdUntil - Date.now();
+                    const el = document.getElementById(`cd-${m.userId}`);
+                    if (el) el.textContent = formatCountdown(Math.max(0, diff));
+                    if (diff <= 0) {
+                        m.isrestrictd = false;
+                        m.restrictdUntil = null;
+                        appendSystemMsg(`${m.name} đã được tự động khôi phục quyền gửi tin nhắn.`);
+                        renderMemberList();
+                    }
+                });
+            }, 1000);
+        }
+
+        function formatCountdown(ms) {
+            const total = Math.max(0, Math.floor(ms / 1000));
+            const m = Math.floor(total / 60);
+            const s = total % 60;
+            return `còn ${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        // =============================================================
+        // LOAD MESSAGES
+        // =============================================================
+        async function loadMessages(before = null) {
+            let url = `${BASE_URL}/api/chat/${currentConversationId}/messages?pageSize=20`;
+            if (before) url += `&before=${before}`;
+            try {
+                const res = await fetch(url, { credentials: 'include' });
+                if (!res.ok) return;
+                const messages = await res.json();
+                const area = document.getElementById('messagesArea');
+                messages.forEach(m => appendMessage(m));
+                area.scrollTop = area.scrollHeight;
+            } catch (e) { console.error('loadMessages failed', e); }
+        }
+
+        // =============================================================
+        // RENDER MESSAGES
+        // =============================================================
+        function appendMessage(m) {
+            const isMe = String(m.senderUserId).toLowerCase() === String(window.currentUserId).toLowerCase();
+            const area = document.getElementById('messagesArea');
+            // const member = memberList.find(x => x.userId === m.senderUserId);
+            const member = Array.isArray(memberList)
+                ? memberList.find(x => x.userId === m.senderUserId)
+                : null;
+            area.appendChild(createMsgEl({
+                id: m.messageId,
+                from: isMe ? 'me' : 'other',
+                text: m.body,
+                time: formatTime(m.createdAt),
+                avatar: m.senderAvatar || null,
+                name: m.senderName || 'User',
+                isrestrictd: member ? member.isrestrictd : false,
+                restrictdUntil: member ? member.restrictdUntil : null
+            }));
+        }
+
+        function createMsgEl(m) {
+            const row = document.createElement('div');
+            const isMe = m.from === 'me';
+            row.className = `msg-row ${isMe ? 'sent' : 'recv'}`;
+
+            let avatarHtml = '';
+            if (!isMe) {
+                if (m.avatar && m.avatar.startsWith('http')) {
+                    avatarHtml = `<img class="msg-avatar-sm" src="${m.avatar}" style="border-radius:8px;width:28px;height:28px;object-fit:cover" />`;
+                } else {
+                    const letter = m.name ? m.name.charAt(0).toUpperCase() : '?';
+                    avatarHtml = `<div class="msg-avatar-sm" style="background:#7c3aed">${letter}</div>`;
+                }
+            }
+
+            const restrictdBadgeHtml = (!isMe && m.isrestrictd) ? `
+                <span class="restrictd-badge-inline" title="Đang bị hạn chế gửi tin nhắn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M11 5 6 9H2v6h4l5 4V5z"/>
+                        <line x1="23" y1="9" x2="17" y2="15"/>
+                        <line x1="17" y1="9" x2="23" y2="15"/>
+                    </svg>
+                    restrictd · ${m.restrictdUntil ? formatCountdown(m.restrictdUntil - Date.now()) : ''}
+                </span>` : '';
+
+            row.innerHTML = `
+                ${!isMe ? avatarHtml : ''}
+                <div class="msg-content">
+                    ${isMe ? `
+                    <div class="msg-actions">
+                        <button class="dots-btn" onclick="toggleMsgMenu('${m.id}')">⋯</button>
+                        <div class="dropdown-menu" id="menu-${m.id}">                     
+                            <button class="danger" onclick="deleteMessage('${m.id}')">Xóa</button>
+                        </div>
+                    </div>` : ''}
+                    <div>
+                        <div class="bubble ${isMe ? 'sent' : 'recv'}" data-id="${m.id}">
+                            ${escHtml(m.text)}
+                        </div>
+                        <span class="msg-time">
+                            ${m.time}
+                            ${restrictdBadgeHtml}
+                        </span>
+                    </div>
+                </div>`;
+            return row;
+        }
+
+        function escHtml(t) {
+            return String(t)
+                .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+        }
+
+        // =============================================================
+        // SEND MESSAGE
+        // =============================================================
+        
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+            const me = memberList.find(x => String(x.userId) === String(window.currentUserId));
+
+            if (!content) return;
+            if (me?.isrestrictd) {
+                    const untilStr = me.restrictdUntil
+                        ? new Date(me.restrictdUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                        : '';
+
+                    showToast(`Bạn bị cấm chat đến ${untilStr}`, 'red');
+
+                    document.getElementById('restrictdNoticeBar').style.display = 'flex';
+                    document.getElementById('restrictdUntilTime').textContent = untilStr;
+
+                    return;
+                }
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/${currentConversationId}/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ content })
+                });
+
+                if (!res.ok) throw new Error("Send failed");
+
+                const message = await res.json();
+
+                // update conversation preview
+                conversations = conversations.map(c => {
+                    if (c.id === currentConversationId) {
+                        return {
+                            ...c,
+                            preview: message.body,
+                            time: formatTime(message.createdAt),
+                            badge: 0
+                        };
+                    }
+                    return c;
+                });
+
+                renderConvList();
+
+                appendMessage(message);
+
+                input.value = '';
+                input.style.height = 'auto';
+
+            } catch (e) {
+                 console.error('Send failed:', e);
+                showToast("Gửi tin nhắn thất bại", "red");
+            }
+        }
+        // =============================================================
+        // MARK AS READ
+        // =============================================================
+        function debounceMarkRead(conversationId) {
+            clearTimeout(markReadTimeout);
+            markReadTimeout = setTimeout(() => markConversationAsRead(conversationId), 300);
+        }
+
+        async function markConversationAsRead(conversationId) {
+            try {
+                await fetch(`${BASE_URL}/api/chat/${conversationId}/read`, { method: 'POST', credentials: 'include' });
+                conversations = conversations.map(c => c.id === conversationId ? { ...c, badge: 0 } : c);
+                renderConvList();
+            } catch (e) { console.error('MarkRead failed', e); }
+        }
+
+        // =============================================================
+        // EDIT / DELETE (msg menu)
+        // =============================================================
+        function toggleMsgMenu(id) {
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => {
+                if (m.id !== `menu-${id}`) m.classList.remove('show');
+            });
+            document.getElementById(`menu-${id}`)?.classList.toggle('show');
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.msg-actions')) {
+                document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            }
+        });
+
+        //sửa tin nhắn
+        // function editMessage(messageId) {
+        //     document.getElementById(`menu-${messageId}`)?.classList.remove('show');
+        //     const bubble = document.querySelector(`[data-id='${messageId}']`);
+        //     if (!bubble || bubble.querySelector('.edit-box')) return;
+        //     const oldText = bubble.innerText.replace(' (đã sửa)', '').trim();
+        //     const originalHTML = bubble.innerHTML;
+        //     bubble.innerHTML = `
+        //         <div class="edit-box">
+        //             <textarea rows="2">${oldText}</textarea>
+        //             <div class="edit-box-actions">
+        //                 <button class="btn-cancel" onclick="cancelEdit('${messageId}', \`${originalHTML.replace(/`/g,"'")}\`)">Hủy</button>
+        //                 <button class="btn-save" onclick="saveEdit('${messageId}')">Lưu</button>
+        //             </div>
+        //         </div>`;
+        //     bubble.querySelector('textarea').focus();
+        // }
+
+        // function cancelEdit(messageId, originalHTML) {
+        //     const bubble = document.querySelector(`[data-id='${messageId}']`);
+        //     if (bubble) bubble.innerHTML = originalHTML;
+        // }
+
+        // async function saveEdit(messageId) {
+        //     const bubble = document.querySelector(`[data-id='${messageId}']`);
+        //     const textarea = bubble?.querySelector('textarea');
+        //     if (!textarea) return;
+        //     const newText = textarea.value.trim();
+        //     if (!newText) return;
+        //     bubble.innerHTML = escHtml(newText) + ' <small>(đã sửa)</small>';
+        //     try {
+        //         await fetch(`${BASE_URL}/api/chat/message/${messageId}`, {
+        //             method: 'PUT',
+        //             headers: { 'Content-Type': 'application/json' },
+        //             credentials: 'include',
+        //             body: JSON.stringify({ content: newText })
+        //         });
+        //     } catch (e) { console.error('Edit failed', e); }
+        // }
+
+        //xóa tin nhắn
+        function deleteMessage(messageId) {
+            document.getElementById(`menu-${messageId}`)?.classList.remove('show');
+            document.querySelector('.del-overlay')?.remove();
+            const overlay = document.createElement('div');
+            overlay.className = 'del-overlay';
+            overlay.innerHTML = `
+                <div class="del-modal">
+                    <h3>Xóa tin nhắn?</h3>
+                    <p>Tin nhắn sẽ bị xóa vĩnh viễn và không thể khôi phục.</p>
+                    <div class="del-modal-actions">
+                        <button class="btn-del-cancel" onclick="this.closest('.del-overlay').remove()">Hủy</button>
+                        <button class="btn-del-confirm" onclick="confirmDelete('${messageId}')">Xóa</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(overlay);
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+        }
+
+        async function confirmDelete(messageId) {
+            document.querySelector('.del-overlay')?.remove();
+            const bubble = document.querySelector(`[data-id='${messageId}']`);
+            if (bubble) bubble.innerHTML = '<i>Tin nhắn đã bị xoá</i>';
+            try {
+                await fetch(`${BASE_URL}/api/chat/message/${messageId}`, { method: 'DELETE', credentials: 'include' });
+            } catch (e) { console.error('Delete failed', e); }
+        }
+
+        async function leaveConversation() {
+            if (!currentConversationId) return;
+
+            if (!confirm("Bạn có chắc muốn rời cuộc trò chuyện?")) return;
+
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/${currentConversationId}/leave`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+
+                if (!res.ok) throw new Error("Leave failed");
+
+                showToast("Bạn đã rời cuộc trò chuyện", "blue");
+
+                // reset UI
+                currentConversationId = null;
+                document.getElementById('activeChatArea').style.display = 'none';
+                document.getElementById('chatEmpty').style.display = 'flex';
+
+                // reload list
+                await loadConversations();
+
+            } catch (err) {
+                console.error(err);
+                showToast("Rời cuộc trò chuyện thất bại", "red");
+            }
+        }
+
+        async function removeFromGroup(userId) {
+            if (!currentConversationId) return;
+
+            const m = memberList.find(x => x.userId === userId);
+            if (!m) return;
+
+            if (!confirm(`Xóa ${m.name} khỏi nhóm?`)) return;
+
+            try {
+                const res = await fetch(`${BASE_URL}/api/chat/kick`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        conversationId: currentConversationId,
+                        targetUserId: userId
+                    })
+                });
+
+                if (!res.ok) throw new Error("Kick failed");
+
+                // remove khỏi list
+                memberList = memberList.filter(x => x.userId !== userId);
+
+                renderMemberList();
+
+                appendSystemMsg(`${m.name} đã bị xóa khỏi nhóm`);
+                showToast(`${m.name} đã bị kick`, "red");
+
+            } catch (err) {
+                console.error(err);
+                showToast("Kick thất bại", "red");
+            }
+        }
+
+        // =============================================================
+        // HELPERS
+        // =============================================================
+        function formatTime(dateStr) {
+            if (!dateStr) return '';
+            if (!dateStr.endsWith('Z')) dateStr += 'Z';
+            const d = new Date(dateStr);
+            const now = new Date();
+            const diffSec = Math.floor((now - d) / 1000);
+            if (diffSec < 60) return 'Vừa xong';
+            if (d.toDateString() === now.toDateString()) {
+                return d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+            }
+            return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+        }
+
+        function handleKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+        }
+
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+        }
+
+        // =============================================================
+        // TOAST
+        // =============================================================
+        function showToast(msg, type = 'blue') {
+            const stack = document.getElementById('toastStack');
+            const icons = {
+                red:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+                green: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>`,
+                blue:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
+            };
+            const t = document.createElement('div');
+            t.className = `toast-item toast-${type}`;
+            t.innerHTML = (icons[type] || '') + msg;
+            stack.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3500);
+        }
+
+        // =============================================================
+        // SIGNALR
+        // =============================================================
+        async function initSignalR() {
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl(`${BASE_URL}/chatHub`)
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on('UserStatusChanged', ({ userId, isOnline }) => {
+                const m = memberList.find(x => x.userId === userId);
+                if (!m) return;
+
+                m.online = isOnline;
+                renderMemberList();
+
+                // update conversation list status (optional)
+                conversations = conversations.map(c => {
+                    if (String(c.id).includes(userId)) {
+                        return { ...c, online: isOnline };
+                    }
+                    return c;
+                });
+
+                renderConvList();
+            });
+            connection.on('ReceiveMessage', message => {
+                const isMe = String(message.senderUserId) === String(window.currentUserId);
+                if (String(currentConversationId) === String(message.conversationId)) {
+                    if (!isMe) appendMessage(message);
+                    return;
+                }
+                conversations = conversations.map(c =>
+                    String(c.id) === String(message.conversationId)
+                        ? { ...c, badge: (c.badge || 0) + 1, preview: message.body, time: formatTime(message.createdAt) }
+                        : c
+                );
+                renderConvList();
+            });
+
+            connection.on('MessageRead', ({ conversationId, userId }) => {
+                if (String(userId) === String(window.currentUserId)) return;
+                if (String(conversationId) !== String(currentConversationId)) return;
+                showSeenIndicator();
+            });
+
+            connection.on('MessageEdited', message => {
+                const bubble = document.querySelector(`[data-id='${message.messageId}']`);
+                if (bubble) bubble.innerHTML = escHtml(message.body) + ' <small>(đã sửa)</small>';
+            });
+
+            connection.on('MessageDeleted', ({ messageId }) => {
+                const bubble = document.querySelector(`[data-id='${messageId}']`);
+                if (bubble) bubble.innerHTML = '<i>Tin nhắn đã bị xoá</i>';
+            });
+
+            connection.on('UserTyping', ({ conversationId, userId, isTyping }) => {
+                if (String(userId) === String(window.currentUserId)) return;
+                if (String(conversationId) !== String(currentConversationId)) return;
+                showTypingIndicator(isTyping);
+            });
+
+            // SignalR: nhận event restrict từ server
+            connection.on('Memberrestrictd', ({ userId, restrictdUntil }) => {
+                const m = memberList.find(x => x.userId === userId);
+                if (!m) return;
+                m.isrestrictd = true;
+                m.restrictdUntil = new Date(restrictdUntil);
+                appendSystemMsg(`${m.name} bị tắt quyền chat đến ${m.restrictdUntil.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})} bởi Organizer`);
+                renderMemberList();
+                const untilStr = m.restrictdUntil.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                // Nếu chính mình bị restrict
+                if (String(userId) === String(window.currentUserId)) {
+                    document.getElementById('messageInput').disabled = true;
+                    document.getElementById('sendBtn').disabled = true;
+                    document.getElementById('restrictdNoticeBar').style.display = 'flex';
+                    document.getElementById('restrictdUntilTime').textContent = untilStr;
+                    showToast(`Bạn đã bị restrict đến ${untilStr}`, 'red');
+                }
+            });
+
+            connection.on('MemberUnrestrictd', ({ userId }) => {
+                const m = memberList.find(x => x.userId === userId);
+                if (!m) return;
+                m.isrestrictd = false;
+                m.restrictdUntil = null;
+                appendSystemMsg(`${m.name} đã được mở lại quyền chat`);
+
+                renderMemberList();
+                if (String(userId) === String(window.currentUserId)) {
+                    document.getElementById('messageInput').disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                    document.getElementById('restrictdNoticeBar').style.display = 'none';
+                }
+            });
+
+            connection.onreconnecting(() => console.warn('Reconnecting...'));
+            connection.onreconnected(() => {
+                if (currentConversationId) connection.invoke('JoinConversation', currentConversationId);
+                loadConversations();
+            });
+            connection.onclose(() => console.warn('Connection closed'));
+
+            await connection.start();
+            console.log('SignalR connected');
+        }
+
+        function showSeenIndicator() {
+            const area = document.getElementById('messagesArea');
+            document.querySelector('.seen-indicator')?.remove();
+            const seen = document.createElement('div');
+            seen.className = 'seen-indicator';
+            seen.innerText = 'Đã xem';
+            area.appendChild(seen);
+        }
+
+        let typingTimeout = null;
+        function notifyTyping() {
+            if (!currentConversationId || !connection) return;
+            connection.invoke('SendTyping', currentConversationId, true);
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => connection.invoke('SendTyping', currentConversationId, false), 1000);
+        }
+
+        function showTypingIndicator(isTyping) {
+            let el = document.querySelector('.typing-indicator');
+            if (!isTyping) { el?.remove(); return; }
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'typing-indicator';
+                el.innerHTML = `<div class="typing-dots">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>`;
+                document.getElementById('messagesArea').appendChild(el);
+            }
+        }
+
+        function viewProfile(userId) {
+                if (!userId) return;
+
+                window.location.href = `/Profile?Id=${userId}`;
+        }
+
+        function scrollToBottom() {
+            const box = document.getElementById("messagesArea");
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // =============================================================
+        // START
+        // =============================================================
+        initApp();
+    </script>
+}

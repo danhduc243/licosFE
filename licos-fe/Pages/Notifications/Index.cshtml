@@ -1,0 +1,494 @@
+@page
+@model licos_fe.Pages.Notifications.IndexModel
+@{
+    ViewData["Title"] = "Thông báo của tôi";
+}
+
+@section Styles {
+    <style>
+        .nf-page-header {
+            background: linear-gradient(135deg, #0f2744 0%, #0c3b6b 60%, #0f4d8a 100%);
+            border-radius: 12px;
+            padding: 2rem 2rem 1.75rem;
+            margin-bottom: 1.5rem;
+            color: #fff;
+        }
+
+        .nf-breadcrumb {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 0.5rem;
+        }
+
+            .nf-breadcrumb a {
+                color: rgba(255,255,255,0.5);
+                text-decoration: none;
+            }
+
+                .nf-breadcrumb a:hover {
+                    color: rgba(255,255,255,0.85);
+                }
+
+        .nf-breadcrumb-sep {
+            margin: 0 6px;
+            opacity: 0.4;
+        }
+
+        .nf-page-header h1 {
+            font-size: 26px;
+            font-weight: 500;
+            color: #fff;
+            margin-bottom: 0.4rem;
+        }
+
+        .nf-page-header p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+            margin: 0;
+        }
+
+        .nf-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .nf-tabs {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nf-tab {
+            font-size: 12px;
+            font-weight: 500;
+            padding: 5px 14px;
+            border-radius: 99px;
+            border: 0.5px solid transparent;
+            background: none;
+            cursor: pointer;
+            color: #9ca3af;
+            transition: all .12s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+            .nf-tab.active {
+                background: #fff;
+                border-color: rgba(0,0,0,0.1);
+                color: #111;
+            }
+
+            .nf-tab:not(.active):hover {
+                background: #f3f4f6;
+                color: #374151;
+            }
+
+        .nf-tab-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 99px;
+            background: #e6f1fb;
+            color: #0c447c;
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .nf-mark-btn {
+            font-size: 12px;
+            font-weight: 500;
+            color: #185fa5;
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: opacity .12s;
+        }
+
+            .nf-mark-btn:hover {
+                opacity: .7;
+            }
+
+        .nf-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* ── Notification item ── */
+        .notif-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 20px;
+            cursor: pointer;
+            position: relative;
+            border-bottom: 0.5px solid rgba(0,0,0,0.06);
+            transition: background .1s;
+        }
+
+            .notif-item:last-child {
+                border-bottom: none;
+            }
+
+            .notif-item:hover {
+                background: #f9f9f8;
+            }
+
+            .notif-item.unread {
+                background: #fafcff;
+            }
+
+                .notif-item.unread:hover {
+                    background: #f0f6ff;
+                }
+
+        /* ── Icon avatar (left) ── */
+        .nf-icon-wrap {
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+        }
+
+            .nf-icon-wrap.blue {
+                background: #e8f1fd;
+                color: #185fa5;
+            }
+
+            .nf-icon-wrap.teal {
+                background: #e6f7f5;
+                color: #0d9488;
+            }
+
+            .nf-icon-wrap.amber {
+                background: #fef3cd;
+                color: #b45309;
+            }
+
+            .nf-icon-wrap.coral {
+                background: #fde8e8;
+                color: #dc2626;
+            }
+
+            .nf-icon-wrap.purple {
+                background: #ede9fe;
+                color: #7c3aed;
+            }
+
+            .nf-icon-wrap.green {
+                background: #dcfce7;
+                color: #16a34a;
+            }
+
+        /* ── Middle content ── */
+        .notif-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .notif-text {
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #111827;
+            line-height: 1.45;
+            margin-bottom: 3px;
+        }
+
+        .notif-item.unread .notif-text {
+            font-weight: 600;
+        }
+
+        .notif-sub {
+            font-size: 12px;
+            color: #6b7280;
+            line-height: 1.4;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ── Right meta ── */
+        .notif-meta-right {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            min-width: 80px;
+        }
+
+        .notif-time {
+            font-size: 11.5px;
+            color: #9ca3af;
+            white-space: nowrap;
+        }
+
+        /* Unread dot on the right */
+        .unread-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #185fa5;
+            flex-shrink: 0;
+        }
+
+            .unread-indicator.hidden {
+                visibility: hidden;
+            }
+
+        /* Status badge */
+        .nf-badge {
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 99px;
+            white-space: nowrap;
+        }
+
+            .nf-badge.new {
+                background: #dbeafe;
+                color: #1d4ed8;
+            }
+
+            .nf-badge.unread {
+                background: #fef9c3;
+                color: #92400e;
+            }
+
+            .nf-badge.read {
+                background: #f3f4f6;
+                color: #6b7280;
+            }
+
+        /* ── Pagination ── */
+        .nf-pagination {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin: 16px 0;
+        }
+
+        .nf-page-btn {
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            text-decoration: none;
+            color: #374151;
+            font-size: 13px;
+            transition: 0.15s;
+        }
+
+            .nf-page-btn:hover {
+                background: #f3f4f6;
+            }
+
+            .nf-page-btn.active {
+                background: #185fa5;
+                color: white;
+                border-color: #185fa5;
+            }
+
+            .nf-page-btn.disabled {
+                pointer-events: none;
+                opacity: 0.4;
+            }
+    </style>
+}
+
+<div class="notification-container">
+
+    <!-- ── Header ── -->
+    <div class="nf-page-header">
+        <div class="nf-breadcrumb">
+            <a asp-page="/Index">Trang chủ</a>
+            <span class="nf-breadcrumb-sep">/</span>
+            <span>Thông báo</span>
+        </div>
+        <h1>Thông báo của tôi</h1>
+        <p>Theo dõi các hoạt động và cập nhật mới nhất của bạn.</p>
+    </div>
+
+    @{
+        var unreadCount = Model.Notifications?.Count(n => !n.IsRead) ?? 0;
+        var avatarColors = new[] { "blue", "teal", "amber", "coral", "purple", "green" };
+
+        // Map notification content keywords → icon class
+        string GetIcon(string content)
+        {
+            if (content == null) return "bi-bell";
+            var c = content.ToLower();
+            if (c.Contains("mời") || c.Contains("tham gia") || c.Contains("đội"))
+                return "bi-people-fill";
+            if (c.Contains("kết thúc") || c.Contains("hoàn tất"))
+                return "bi-flag-fill";
+            if (c.Contains("withdrawn") || c.Contains("rút"))
+                return "bi-x-circle-fill";
+            if (c.Contains("điểm") || c.Contains("score") || c.Contains("updated"))
+                return "bi-bar-chart-fill";
+            if (c.Contains("nộp") || c.Contains("submission"))
+                return "bi-upload";
+            if (c.Contains("đăng ký") || c.Contains("register"))
+                return "bi-check-circle-fill";
+            if (c.Contains("chấm"))
+                return "bi-patch-check-fill";
+            return "bi-bell-fill";
+        }
+    }
+
+    <!-- ── Toolbar ── -->
+    <div class="nf-toolbar">
+        <div class="nf-tabs">
+            <button class="nf-tab active" onclick="setTab(this,'all')">Tất cả</button>
+            <button class="nf-tab" onclick="setTab(this,'unread')">
+                Chưa đọc
+                @if (unreadCount > 0)
+                {
+                    <span class="nf-tab-count" id="unreadTabCount">@unreadCount</span>
+                }
+            </button>
+        </div>
+        <button class="nf-mark-btn" onclick="markAllRead()">Đánh dấu tất cả đã đọc</button>
+    </div>
+
+    <!-- ── List ── -->
+    <div class="nf-card">
+        @if (Model.Notifications == null || !Model.Notifications.Any())
+        {
+            <div class="nf-empty">
+                <span class="nf-empty-icon"><i class="bi bi-bell-slash"></i></span>
+                Không có thông báo nào.
+            </div>
+        }
+        else
+        {
+            <div id="notifList">
+                @foreach (var noti in Model.Notifications)
+                {
+                    var colorIdx = Math.Abs(noti.NotificationId.GetHashCode()) % avatarColors.Length;
+                    var avatarCls = avatarColors[colorIdx];
+                    var iconClass = GetIcon(noti.Content);
+
+                    // Determine badge
+                    var isNew = (DateTime.UtcNow - noti.CreatedAt).TotalHours < 24 && !noti.IsRead;
+                    string badgeLabel = isNew ? "Mới" : (noti.IsRead ? "Đã đọc" : "Chưa đọc");
+                    string badgeCls = isNew ? "new" : (noti.IsRead ? "read" : "unread");
+
+                    <div class="notif-item @(noti.IsRead ? "" : "unread")"
+                         data-id="@noti.NotificationId"
+                         data-read="@noti.IsRead.ToString().ToLower()">
+
+                        <!-- Left: icon -->
+                        <div class="nf-icon-wrap @avatarCls">
+                            <i class="bi @iconClass"></i>
+                        </div>
+
+                        <!-- Middle: text -->
+                        <div class="notif-content">
+                            <div class="notif-text">@noti.Content</div>
+                        </div>
+
+                        <!-- Right: time + dot + badge -->
+                        <div class="notif-meta-right">
+                            <span class="notif-time">@noti.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            <span class="nf-badge @badgeCls">@badgeLabel</span>
+                            <span class="unread-indicator @(noti.IsRead ? "hidden" : "")"></span>
+                        </div>
+
+                    </div>
+                }
+            </div>
+        }
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="nf-pagination">
+                <a class="nf-page-btn @(Model.PageNumber == 1 ? "disabled" : "")"
+                   asp-route-pageNumber="@(Model.PageNumber - 1)">‹</a>
+
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <a class="nf-page-btn @(i == Model.PageNumber ? "active" : "")"
+                       asp-route-pageNumber="@i">@i</a>
+                }
+
+                <a class="nf-page-btn @(Model.PageNumber == Model.TotalPages ? "disabled" : "")"
+                   asp-route-pageNumber="@(Model.PageNumber + 1)">›</a>
+            </div>
+        }
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    @section Scripts {
+        <script>
+            function setTab(btn, type) {
+                document.querySelectorAll('.nf-tab').forEach(t => t.classList.remove('active'));
+                btn.classList.add('active');
+                document.querySelectorAll('.notif-item').forEach(el => {
+                    el.style.display = (type === 'unread' && el.dataset.read === 'true') ? 'none' : 'flex';
+                });
+            }
+
+            function markAllRead() {
+                document.querySelectorAll('.notif-item.unread').forEach(el => {
+                    el.classList.remove('unread');
+                    el.dataset.read = 'true';
+                    el.querySelector('.unread-indicator')?.classList.add('hidden');
+                    const badge = el.querySelector('.nf-badge');
+                    if (badge) { badge.textContent = 'Đã đọc'; badge.className = 'nf-badge read'; }
+                });
+                const cnt = document.getElementById('unreadTabCount');
+                if (cnt) cnt.style.display = 'none';
+                showToast('Đã đánh dấu tất cả là đã đọc');
+            }
+
+            document.querySelectorAll('.notif-item').forEach(el => {
+                el.addEventListener('click', async () => {
+                    const id = el.dataset.id;
+                    if (!id || el.dataset.read === 'true') return;
+                    try {
+                        const res = await fetch(`${API_BASE}/${id}/read`, {
+                            method: 'PUT',
+                            credentials: 'include'
+                        });
+                        if (res.ok) {
+                            el.classList.remove('unread');
+                            el.dataset.read = 'true';
+                            el.querySelector('.unread-indicator')?.classList.add('hidden');
+                            const badge = el.querySelector('.nf-badge');
+                            if (badge) { badge.textContent = 'Đã đọc'; badge.className = 'nf-badge read'; }
+                            const cnt = document.getElementById('unreadTabCount');
+                            if (cnt) {
+                                const n = parseInt(cnt.textContent) - 1;
+                                cnt.textContent = n;
+                                if (n <= 0) cnt.style.display = 'none';
+                            }
+                        }
+                    } catch (err) { console.error(err); }
+                });
+            });
+
+            function showToast(msg) {
+                const c  = document.getElementById('toastContainer');
+                const el = document.createElement('div');
+                el.className   = 'toast';
+                el.textContent = msg;
+                c.appendChild(el);
+                setTimeout(() => el.remove(), 2800);
+            }
+        </script>
+    }
+</div>

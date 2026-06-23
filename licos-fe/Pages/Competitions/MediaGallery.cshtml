@@ -1,0 +1,1100 @@
+@page
+@model licos_fe.Pages.Competitions.MediaGalleryModel
+@using licos_fe.Auth
+@{
+    ViewData["Title"] = "Thư viện Ảnh & Video - LabCompete";
+    ViewData["CompetitionId"] = Model.CompetitionId;
+    var userTimeZoneId = UserTimeZoneHelper.ResolveUserTimeZone(HttpContext);
+    var isOrganizer = UserRoleHelper.HasRole(HttpContext, "ORGANIZER");
+}
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+    @@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .bg-light-gray { background-color: #f6f7f8; }
+    .text-primary-blue { color: #2b8cee !important; }
+    .bg-primary-blue { background-color: #2b8cee !important; }
+    .bg-primary-blue-soft { background-color: rgba(43, 140, 238, 0.1); }
+    .border-primary-blue { border-color: #2b8cee !important; }
+    
+    body {
+        background-color: #f6f7f8;
+    }
+
+    .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .media-card {
+        aspect-ratio: 1 / 1;
+        overflow: hidden;
+        border-radius: 1rem;
+        position: relative;
+        cursor: pointer;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        background-color: #e9ecef;
+    }
+
+    .media-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1) !important;
+    }
+
+    .media-thumbnail {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s ease;
+    }
+
+    .media-card:hover .media-thumbnail {
+        transform: scale(1.05);
+    }
+
+    .play-icon-overlay {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 64px;
+        height: 64px;
+        background-color: rgba(255, 255, 255, 0.8);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        transition: transform 0.3s ease, background-color 0.3s ease;
+    }
+
+    .media-card:hover .play-icon-overlay {
+        transform: translate(-50%, -50%) scale(1.1);
+        background-color: rgba(255, 255, 255, 0.95);
+    }
+
+    .play-icon-overlay span {
+        font-size: 36px;
+        color: #ef4444; /* YouTube red */
+        margin-left: 4px; /* Optical adjustment for play icon */
+    }
+
+    /* Modal Styles */
+    #imageModal .modal-content {
+        background: transparent;
+        border: none;
+    }
+    
+    #videoModal .modal-content {
+        background: #000;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    /* Z-Index utilities */
+    .zi-5 { z-index: 5 !important; }
+    .zi-10 { z-index: 10 !important; }
+    .zi-1050 { z-index: 1050 !important; }
+
+    /* Deletion Mode Selected State Styles */
+    .delete-checkbox:checked {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+    }
+    
+    .media-card.selected-for-deletion {
+        outline: 4px solid #dc3545 !important;
+        outline-offset: -4px;
+        box-shadow: 0 0 20px rgba(220, 53, 69, 0.4) !important;
+    }
+    
+    .media-card.selected-for-deletion .delete-overlay {
+        background-color: rgba(220, 53, 69, 0.4) !important; 
+    }
+    
+    .media-card.selected-for-deletion .media-thumbnail {
+        transform: scale(1.1) !important;
+        filter: brightness(0.8);
+    }
+
+    /* Add a checkmark icon that appears only when selected */
+    .selection-indicator {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        width: 60px;
+        height: 60px;
+        background-color: #dc3545;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+
+    .media-card.selected-for-deletion .selection-indicator {
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Animation Utilities */
+    @@keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    .icon-spin {
+        animation: spin 1s linear infinite;
+    }
+</style>
+
+<div id="main-gallery-grid" class="container font-display mt-5 mb-5">
+    <!-- Header with Breadcrumb and Action Buttons -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+        <div>
+            @if (isOrganizer)
+            {
+                <a asp-page="/V2/Competitions/Manage" asp-route-id="@Model.CompetitionId" class="text-decoration-none text-muted d-inline-flex align-items-center mb-2 hover-text-primary-blue transition-all fw-medium">
+                    <span class="material-symbols-outlined fs-6 me-1">arrow_back</span>
+                    Quay lại Cài đặt Cuộc thi
+                </a>
+            }
+            else
+            {
+                <a href="/V2/Competitions/Manage/@Model.CompetitionId" class="text-decoration-none text-muted d-inline-flex align-items-center mb-2 hover-text-primary-blue transition-all fw-medium">
+                    <span class="material-symbols-outlined fs-6 me-1">arrow_back</span>
+                    Quay lại Chi tiết Cuộc thi
+                </a>
+            }
+            <h1 class="display-6 fw-bold text-dark mb-0">Thư viện Ảnh & Video Sự kiện</h1>
+        </div>
+        
+        <div class="d-flex align-items-center gap-2">
+            <!-- Filter Group -->
+            <div class="btn-group shadow-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary active w-100" data-filter="all">Tất cả</button>
+                <button type="button" class="btn btn-outline-secondary w-100" data-filter="video">Video</button>
+                <button type="button" class="btn btn-outline-secondary w-100" data-filter="image">Ảnh</button>
+            </div>
+
+            <!-- Sort Group -->
+            <div class="dropdown shadow-sm ms-2">
+                <button class="btn btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1" type="button" id="sortDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="material-symbols-outlined fs-5">sort</span>
+                    @(Model.SortOrder == "asc" ? "Cũ nhất trước" : "Mới nhất trước")
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="sortDropdown">
+                    <li><a class="dropdown-item d-flex align-items-center gap-2 @(Model.SortOrder == "desc" ? "active" : "")" href="?id=@Model.CompetitionId&order=desc">
+                        <span class="material-symbols-outlined fs-5">arrow_downward</span> Mới nhất trước
+                    </a></li>
+                    <li><a class="dropdown-item d-flex align-items-center gap-2 @(Model.SortOrder == "asc" ? "active" : "")" href="?id=@Model.CompetitionId&order=asc">
+                        <span class="material-symbols-outlined fs-5">arrow_upward</span> Cũ nhất trước
+                    </a></li>
+                </ul>
+            </div>
+            
+            
+            @if (isOrganizer)
+            {
+                <!-- Default Actions -->
+                <div id="default-actions" class="d-flex gap-2 ms-2">
+                    <button type="button" id="btn-toggle-delete" class="btn btn-outline-danger shadow-sm d-flex align-items-center gap-1">
+                        <span class="material-symbols-outlined fs-5">delete</span>
+                        Quản lý
+                    </button>
+                    <button type="button" class="btn btn-primary bg-primary-blue border-primary-blue shadow-sm fw-bold d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#uploadMediaModal">
+                        <span class="material-symbols-outlined fs-5">add_circle</span>
+                        Thêm Phương tiện
+                    </button>
+                </div>
+                
+                <!-- Deletion Mode Actions (Hidden by default) -->
+                <div id="delete-actions" class="d-none ms-2 gap-2">
+                    <button type="button" id="btn-cancel-delete" class="btn btn-light border d-flex align-items-center gap-1">
+                        Hủy
+                    </button>
+                    <button type="button" id="btn-confirm-delete" class="btn btn-danger shadow-sm fw-bold d-flex align-items-center gap-1 disabled">
+                        <span class="material-symbols-outlined fs-5">delete_forever</span>
+                        Xóa đã chọn (<span id="delete-count">0</span>)
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    @{
+        var filteredMediaItems = Model.MediaItems.Where(m => m.Type != "CERTIFICATE_IMAGE").ToList();
+    }
+    <!-- Media Count Banner -->
+    <div class="mb-4">
+        <div class="bg-primary-blue-soft text-primary-blue px-4 py-2 rounded-pill fw-bold d-inline-flex align-items-center gap-2">
+            <span class="material-symbols-outlined fs-5">perm_media</span>
+            @filteredMediaItems.Count Mục
+        </div>
+    </div>
+    
+    <!-- Render Antiforgery Token Globally for Javascript Fetches -->
+    @Html.AntiForgeryToken()
+
+    @if (filteredMediaItems.Count == 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white">
+            <div class="d-flex justify-content-center mb-3 text-secondary opacity-50">
+                <span class="material-symbols-outlined" style="font-size: 64px;">filter_b_and_w</span>
+            </div>
+            <h3 class="h4 fw-bold text-dark mb-2">Không có ảnh hoặc video nào</h3>
+            <p class="text-muted mb-0">Hiện chưa có ảnh hoặc video nào được tải lên cho sự kiện này.</p>
+        </div>
+    }
+    else
+    {
+        var groupedMedia = Model.SortOrder == "asc"
+            ? filteredMediaItems.GroupBy(m => TimeZoneDateTimeHelper.ToUserTime(m.UploadedAt, userTimeZoneId).Date).OrderBy(g => g.Key)
+            : filteredMediaItems.GroupBy(m => TimeZoneDateTimeHelper.ToUserTime(m.UploadedAt, userTimeZoneId).Date).OrderByDescending(g => g.Key);
+
+        foreach (var group in groupedMedia)
+        {
+            <div class="mb-5 media-group-section" data-date="@group.Key.ToString("yyyy-MM-dd")">
+                <h6 class="text-secondary fw-bold mb-1 d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined fs-5">calendar_month</span>
+                    @group.Key.ToString("'Ngày' dd 'tháng' MM, yyyy")
+                </h6>
+                <hr class="mt-1 mb-4 opacity-25" />
+                
+                <div class="gallery-grid">
+                    @{
+                        var sortedGroup = Model.SortOrder == "asc"
+                            ? group.OrderBy(m => m.Type == "video" || m.Type == "GALLERY_VIDEO").ThenBy(m => m.UploadedAt)
+                            : group.OrderByDescending(m => m.Type == "video" || m.Type == "GALLERY_VIDEO").ThenByDescending(m => m.UploadedAt);
+                    }
+                    @foreach (var item in sortedGroup)
+                    {
+                        <div class="media-card shadow-sm media-item-container" data-type="@(item.Type == "GALLERY_VIDEO" || item.Type == "video" ? "video" : "image")" data-id="@item.MediaId" onclick="handleMediaClick(this, '@item.Url', '@item.Type')">
+                            
+                            @if (isOrganizer)
+                            {
+                                <!-- Deletion Mode Overlay & Checkbox -->
+                                <div class="delete-overlay d-none position-absolute w-100 h-100 top-0 start-0 bg-dark bg-opacity-50 transition-all pointer-events-none" style="z-index: 10;"></div>
+                                <div class="delete-checkbox-container d-none position-absolute top-0 start-0 p-3 pointer-events-none" style="z-index: 20;">
+                                    <input class="form-check-input mt-0 delete-checkbox bg-white" type="checkbox" style="width: 1.5rem; height: 1.5rem;" value="" aria-label="Chọn để xóa">
+                                </div>
+
+                                <!-- Success Selection Indicator (Checkmark) -->
+                                <div class="selection-indicator">
+                                    <span class="material-symbols-outlined fs-1">check</span>
+                                </div>
+                            }
+
+                            @if (item.Type == "video" || item.Type == "GALLERY_VIDEO")
+                            {
+                                <img src="@item.ThumbnailUrl" alt="Video Thumbnail" class="media-thumbnail" loading="lazy" />
+                                <div class="play-icon-overlay zi-5">
+                                    <span class="material-symbols-outlined">play_arrow</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <img src="@item.ThumbnailUrl" alt="Image Thumbnail" class="media-thumbnail" loading="lazy" />
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Fullscreen Image Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 position-absolute w-100 top-0 d-flex justify-content-end p-4 zi-1050" style="background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent);">
+                <button type="button" class="btn text-white p-0 d-flex rounded-circle bg-dark bg-opacity-50" data-bs-dismiss="modal" style="width: 48px; height: 48px; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+                    <span class="material-symbols-outlined fs-3">close</span>
+                </button>
+            </div>
+            <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark bg-opacity-90" style="backdrop-filter: blur(8px);">
+                <img id="fullSizeImage" src="" alt="Full size" style="max-height: 90vh; max-width: 90vw; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Video Modal -->
+<div class="modal fade" id="videoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content shadow-lg border-0 bg-dark">
+            <div class="modal-header border-0 p-3 position-absolute end-0 top-0 zi-1050">
+                <button type="button" class="btn text-white p-0 d-flex rounded-circle bg-dark bg-opacity-75" data-bs-dismiss="modal" style="width: 40px; height: 40px; align-items: center; justify-content: center;">
+                    <span class="material-symbols-outlined fs-4">close</span>
+                </button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="ratio ratio-16x9">
+                    <iframe id="videoIframe" src="" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isOrganizer)
+{
+    <!-- Upload Media Modal -->
+    <div class="modal fade" id="uploadMediaModal" tabindex="-1" aria-labelledby="uploadMediaModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shadow-lg border-0 rounded-4">
+                <div class="modal-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center rounded-top-4">
+                    <h5 class="modal-title mb-0 fw-semibold text-dark" id="uploadMediaModalLabel">Thêm Phương tiện vào Sự kiện</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-0 custom-scrollbar">
+                    <!-- Tabs Toggle -->
+                    <div class="px-4 pt-3 pb-2 sticky-top bg-white" style="z-index: 100;">
+                        <div class="d-flex p-1 bg-light rounded-3 shadow-sm">
+                            <button id="tab-btn-images" class="btn tab-btn active flex-grow-1 py-2 fw-medium rounded-2 border-0 transition-all text-dark shadow-sm bg-white" onclick="switchTab('images')">
+                                Tải Ảnh lên
+                            </button>
+                            <button id="tab-btn-videos" class="btn tab-btn flex-grow-1 py-2 fw-medium text-secondary hover-text-dark rounded-2 border-0 transition-all bg-transparent" onclick="switchTab('videos')">
+                                Thêm Video (YouTube)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Modal Body Content -->
+                    <div class="p-4 pt-3">
+                        <!-- Upload Images Tab Section -->
+                        <section id="content-images" class="tab-content active d-flex flex-column gap-4">
+                            <!-- Dropzone -->
+                            <div id="upload-dropzone" class="media-dropzone border border-2 border-dashed rounded-4 p-5 d-flex flex-column align-items-center justify-content-center bg-light text-center cursor-pointer transition-all">
+                                <input type="file" id="image-upload-input" multiple accept="image/png, image/jpeg" class="d-none">
+                                <div class="bg-white rounded-circle shadow-sm mb-3 text-primary-blue d-flex align-items-center justify-content-center" style="width: 64px; height: 64px;">
+                                    <span class="material-symbols-outlined fs-2">cloud_upload</span>
+                                </div>
+                                <p class="text-dark fw-medium mb-1">Kéo thả hoặc nhấp để tải lên</p>
+                                <p class="text-secondary small mt-0">PNG, JPG tối đa 2MB</p>
+                            </div>
+
+                            <!-- Image Grid -->
+                            <div id="image-thumbnail-grid" class="row g-3">
+                                <!-- Thumbnails will be injected here via JS -->
+                            </div>
+                        </section>
+
+                        <!-- Add Videos Tab Section -->
+                        <section id="content-videos" class="tab-content d-none flex-column gap-4">
+                            <!-- Alert Notice -->
+                            <div class="alert alert-primary border-0 border-start border-4 border-primary rounded-end-3 d-flex align-items-start" role="alert" style="background-color: #f0f7ff;">
+                                <span class="material-symbols-outlined flex-shrink-0 me-3 text-primary mt-1">info</span>
+                                <div>
+                                    <h6 class="alert-heading fw-medium mb-1" style="color: #004085;">Cách thêm video</h6>
+                                    <ul class="mb-0 ps-3 small" style="color: #004085;">
+                                        <li>Tải video của bạn lên YouTube.</li>
+                                        <li>Thiết lập chế độ hiển thị thành <strong>Không công khai</strong> (Unlisted).</li>
+                                        <li>Sao chép liên kết video và dán vào bên dưới.</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic Video Input Area -->
+                            <div id="video-input-list" class="d-flex flex-column gap-4">
+                                <!-- Initial Video Item -->
+                                <div class="video-item border rounded-3 p-3 bg-white shadow-sm position-relative">
+                                    <button type="button" class="btn btn-sm btn-outline-danger position-absolute btn-remove-video-item d-flex align-items-center justify-content-center p-1 rounded-circle" style="top: -0.75rem; right: -0.75rem; background: white; width: 24px; height: 24px; z-index: 10;">
+                                        <span class="material-symbols-outlined fs-6" style="margin-left: -1px; margin-top: -1px;">close</span>
+                                    </button>
+                                    <div class="row g-2 align-items-end mb-3">
+                                        <div class="col position-relative">
+                                            <label class="form-label small fw-medium text-dark">Liên kết Video YouTube</label>
+                                            <input type="url" class="form-control video-url-input" placeholder="https://www.youtube.com/watch?v=...">
+                                            <div class="invalid-tooltip shadow-sm">
+                                                Vui lòng nhập liên kết YouTube hợp lệ.
+                                            </div>
+                                        </div>
+                                        <div class="col-auto">
+                                            <button type="button" class="btn btn-primary bg-primary-blue border-primary-blue btn-add-video-url">Thêm</button>
+                                        </div>
+                                    </div>
+                                    <div class="video-preview-wrapper mt-2">
+                                        <h6 class="small fw-medium text-secondary mb-2">Xem trước Video</h6>
+                                        <div class="video-preview-container ratio ratio-16x9 bg-light rounded-3 overflow-hidden border">
+                                            <div class="d-flex flex-column align-items-center justify-content-center text-secondary h-100 position-absolute w-100">
+                                                <span class="material-symbols-outlined opacity-25" style="font-size: 48px;">smart_display</span>
+                                                <span class="small fst-italic mt-2">Chỗ trống xem trước YouTube</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Add another video button -->
+                            <button type="button" id="btn-add-another-video" class="btn btn-outline-secondary w-100 py-3 border-2 border-dashed rounded-3 d-flex align-items-center justify-content-center gap-2 fw-medium text-secondary hover-text-primary-blue hover-border-primary-blue hover-bg-light transition-all">
+                                <span class="material-symbols-outlined fs-5">add</span>
+                                Thêm video khác
+                            </button>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="modal-footer bg-light border-top p-0 d-block rounded-bottom-4 overflow-hidden">
+                    <!-- Progress Container (Hidden by default) -->
+                    <div id="upload-progress-container" class="bg-white p-3 border-bottom d-none transition-all">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span id="progress-text" class="small fw-medium text-dark">Đang chuẩn bị tải lên...</span>
+                            <span id="progress-percent" class="small fw-bold text-primary-blue">0%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div id="upload-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary-blue" role="progressbar" style="width: 0%; transition: width 0.3s ease;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 d-flex justify-content-end gap-2">
+                        <button type="button" id="btn-cancel-modal" class="btn btn-light border bg-white text-secondary shadow-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="button" id="btn-save-changes" class="btn btn-primary bg-primary-blue border-primary-blue shadow-sm d-flex justify-content-center align-items-center gap-2 transition-all" style="min-width: 140px; height: 42px; border-radius: 8px;">
+                            <span class="material-symbols-outlined fs-5 icon-spin" id="save-spinner" style="display:none; margin: 0;">progress_activity</span>
+                            <span id="save-text">Tải Phương tiện lên</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // ==========================================
+        // Constants & Global State
+        // ==========================================
+        const AntiForgeryToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        let selectedImages = [];
+        let selectedVideos = [];
+        let isDeleteMode = false;
+
+        // Modal Instances
+        const imageModalEl = document.getElementById('imageModal');
+        const videoModalEl = document.getElementById('videoModal');
+        const uploadModalEl = document.getElementById('uploadMediaModal');
+        const bsImageModal = new bootstrap.Modal(imageModalEl);
+        const bsVideoModal = new bootstrap.Modal(videoModalEl);
+        const bsUploadModal = new bootstrap.Modal(uploadModalEl);
+
+        // ==========================================
+        // 1. Gallery Modals & View Logic
+        // ==========================================
+        function openImageModal(url) {
+            document.getElementById('fullSizeImage').src = url;
+            bsImageModal.show();
+        }
+
+        function extractYouTubeID(url) {
+            const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\??v?=?))([^#&?]*).*/;
+            const match = url.match(regExp);
+            const id = (match && match[7].length === 11) ? match[7] : null;
+            return id;
+        }
+
+        function openVideoModal(url) {
+            const videoId = extractYouTubeID(url);
+            if (videoId) {
+                document.getElementById('videoIframe').src = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
+                bsVideoModal.show();
+            }
+        }
+
+        // Stop video when modal closes
+        videoModalEl.addEventListener('hidden.bs.modal', function () {
+            document.getElementById('videoIframe').src = '';
+        });
+
+        // Click Handler for Media Items (Routes to either Modal or Checkbox toggle)
+        function handleMediaClick(element, url, type) {
+            if (isDeleteMode) {
+                const checkbox = element.querySelector('.delete-checkbox');
+                checkbox.checked = !checkbox.checked;
+                element.classList.toggle('border-danger');
+                element.classList.toggle('border-3');
+                element.classList.toggle('selected-for-deletion');
+                updateDeleteCount();
+                return;
+            }
+
+            if (type === 'video' || type === 'GALLERY_VIDEO') {
+                openVideoModal(url);
+            } else {
+                openImageModal(url);
+            }
+        }
+
+        // Clear Upload Modal Data on Modal Dismiss/Cancel
+        uploadModalEl.addEventListener('hidden.bs.modal', function () {
+            // 1. Clear Images Array and Object URLs
+            selectedImages.forEach(img => URL.revokeObjectURL(img.url));
+            selectedImages = [];
+            document.getElementById('image-thumbnail-grid').innerHTML = '';
+            document.getElementById('image-upload-input').value = '';
+
+            // 2. Clear Add Video List (Reset to original 1 item)
+            const videoInputList = document.getElementById('video-input-list');
+            const videoItems = videoInputList.querySelectorAll('.video-item');
+            
+            // Remove all except the first one
+            for(let i = 1; i < videoItems.length; i++) {
+                videoItems[i].remove();
+            }
+            
+            // Reset the first input layout
+            const firstItem = videoInputList.querySelector('.video-item');
+            if (firstItem) {
+                firstItem.querySelector('.video-url-input').value = '';
+                firstItem.querySelector('.video-url-input').classList.remove('is-valid', 'is-invalid');
+                firstItem.querySelector('.video-preview-container').innerHTML = `
+                    <div class="d-flex flex-column align-items-center justify-content-center text-secondary h-100 position-absolute w-100">
+                        <span class="material-symbols-outlined opacity-25" style="font-size: 48px;">smart_display</span>
+                        <span class="small fst-italic mt-2">Chỗ trống xem trước YouTube</span>
+                    </div>`;
+            }
+
+            // Reset Tab Selection
+            switchTab('images');
+        });
+
+        // ==========================================
+        // 2. Filter & Delete UI Logic
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const filterButtons = document.querySelectorAll('[data-filter]');
+            const mediaItems = document.querySelectorAll('.media-item-container');
+
+            // Filtering
+            filterButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const filter = btn.getAttribute('data-filter');
+
+                    // 1. Filter Individual Items
+                    mediaItems.forEach(item => {
+                        const isVisible = filter === 'all' || item.getAttribute('data-type') === filter;
+                        item.style.display = isVisible ? 'block' : 'none';
+                    });
+
+                    // 2. Hide/Show Date Sections based on visible children
+                    document.querySelectorAll('.media-group-section').forEach(section => {
+                        const visibleItems = section.querySelectorAll('.media-item-container[style*="display: block"]');
+                        section.style.display = visibleItems.length > 0 ? 'block' : 'none';
+                    });
+                });
+            });
+
+            // Delete Toggle Mode
+            const btnToggleDelete = document.getElementById('btn-toggle-delete');
+            const defaultActions = document.getElementById('default-actions');
+            const deleteActions = document.getElementById('delete-actions');
+            const btnCancelDelete = document.getElementById('btn-cancel-delete');
+            const btnConfirmDelete = document.getElementById('btn-confirm-delete');
+
+            function toggleDeleteMode(active) {
+                isDeleteMode = active;
+                if (active) {
+                    defaultActions.classList.add('d-none');
+                    deleteActions.classList.remove('d-none');
+                    deleteActions.classList.add('d-flex');
+                    document.getElementById('main-gallery-grid').classList.add('delete-mode-active');
+                    
+                    document.querySelectorAll('.delete-overlay, .delete-checkbox-container').forEach(el => {
+                        el.classList.remove('d-none');
+                    });
+                } else {
+                    defaultActions.classList.remove('d-none');
+                    deleteActions.classList.add('d-none');
+                    deleteActions.classList.remove('d-flex');
+                    document.getElementById('main-gallery-grid').classList.remove('delete-mode-active');
+                    
+                    document.querySelectorAll('.delete-overlay, .delete-checkbox-container').forEach(el => {
+                        el.classList.add('d-none');
+                    });
+                    
+                    // Reset all selections
+                    document.querySelectorAll('.delete-checkbox').forEach(cb => cb.checked = false);
+                    document.querySelectorAll('.media-item-container').forEach(item => {
+                        item.classList.remove('border-danger', 'border-3', 'selected-for-deletion');
+                    });
+                    updateDeleteCount();
+                }
+            }
+
+            btnToggleDelete.addEventListener('click', () => toggleDeleteMode(true));
+            btnCancelDelete.addEventListener('click', () => toggleDeleteMode(false));
+
+            window.updateDeleteCount = function() {
+                const selected = document.querySelectorAll('.delete-checkbox:checked').length;
+                document.getElementById('delete-count').innerText = selected;
+                if (selected > 0) {
+                    btnConfirmDelete.classList.remove('disabled');
+                } else {
+                    btnConfirmDelete.classList.add('disabled');
+                }
+            };
+            
+            // Delete Execution Action
+            btnConfirmDelete.addEventListener('click', async () => {
+                const selectedCheckboxes = document.querySelectorAll('.delete-checkbox:checked');
+                const idsToDelete = Array.from(selectedCheckboxes).map(cb => cb.closest('.media-item-container').getAttribute('data-id'));
+                
+                if (idsToDelete.length === 0) return;
+
+                const confirmed = await window.showGlobalConfirm(
+                    "Xóa Phương tiện",
+                    `Bạn có chắc chắn muốn xóa vĩnh viễn ${idsToDelete.length} mục này không? Hành động này không thể hoàn tác.`,
+                    { 
+                        confirmButtonText: "Xóa Vĩnh viễn", 
+                        confirmButtonClass: "btn-danger",
+                        icon: "warning" 
+                    }
+                );
+
+                if (confirmed) {
+                    btnConfirmDelete.disabled = true;
+                    btnConfirmDelete.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xóa...';
+                    
+                    try {
+                        const response = await fetch(`?handler=DeleteMediaBatch&id=@Model.CompetitionId`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': AntiForgeryToken
+                            },
+                            body: JSON.stringify({ MediaIds: idsToDelete })
+                        });
+
+                        if (response.ok) {
+                            window.showGlobalSuccess(`Đã xóa thành công ${idsToDelete.length} mục.`);
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 1500);
+                        } else {
+                            const error = await response.text();
+                            window.showGlobalError("Xóa thất bại: " + error);
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        window.showGlobalError("Đã xảy ra lỗi không mong muốn khi xóa phương tiện.");
+                    } finally {
+                        btnConfirmDelete.disabled = false;
+                        btnConfirmDelete.innerHTML = '<span class="material-symbols-outlined fs-5">delete_forever</span> Xóa đã chọn (<span id="delete-count">' + idsToDelete.length + '</span>)';
+                    }
+                }
+            });
+
+            // ==========================================
+            // 3. Upload Modal Logic (from MediaManagement)
+            // ==========================================
+            
+            // Tab Switching
+            window.switchTab = function(tab) {
+                const btnImages = document.getElementById('tab-btn-images');
+                const btnVideos = document.getElementById('tab-btn-videos');
+                const contentImages = document.getElementById('content-images');
+                const contentVideos = document.getElementById('content-videos');
+
+                if (tab === 'images') {
+                    btnImages.className = "btn tab-btn active flex-grow-1 py-2 fw-medium rounded-2 border-0 transition-all text-dark shadow-sm bg-white";
+                    btnVideos.className = "btn tab-btn flex-grow-1 py-2 fw-medium text-secondary hover-text-dark rounded-2 border-0 transition-all bg-transparent";
+                    contentImages.classList.replace('d-none', 'd-flex');
+                    contentVideos.classList.replace('d-flex', 'd-none');
+                } else {
+                    btnVideos.className = "btn tab-btn active flex-grow-1 py-2 fw-medium rounded-2 border-0 transition-all text-dark shadow-sm bg-white";
+                    btnImages.className = "btn tab-btn flex-grow-1 py-2 fw-medium text-secondary hover-text-dark rounded-2 border-0 transition-all bg-transparent";
+                    contentVideos.classList.replace('d-none', 'd-flex');
+                    contentImages.classList.replace('d-flex', 'd-none');
+                }
+            }
+
+            // Dropzone & Previews
+            const dropzone = document.getElementById('upload-dropzone');
+            const fileInput = document.getElementById('image-upload-input');
+            const imageGrid = document.getElementById('image-thumbnail-grid');
+
+            dropzone.addEventListener('click', () => fileInput.click());
+            
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+                fileInput.value = ''; 
+            });
+
+            dropzone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropzone.classList.add('border-primary-blue', 'bg-light');
+            });
+
+            dropzone.addEventListener('dragleave', () => {
+                dropzone.classList.remove('border-primary-blue', 'bg-light');
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('border-primary-blue', 'bg-light');
+                handleFiles(e.dataTransfer.files);
+            });
+
+            function handleFiles(files) {
+                if (!files) return;
+                
+                const maxFiles = 55;
+                const currentTotal = selectedImages.length;
+                const newFiles = Array.from(files);
+
+                if (currentTotal + newFiles.length > maxFiles) {
+                    window.showGlobalError(`Không thể tải lên quá ${maxFiles} ảnh tổng cộng.`);
+                    return;
+                }
+
+                newFiles.forEach(file => {
+                    // Size validation (2MB)
+                    if (file.size > 2 * 1024 * 1024) {
+                        window.showGlobalError(`Tệp "${file.name}" vượt quá giới hạn 2MB.`);
+                        return;
+                    }
+
+                    // Type validation
+                    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+                    if (allowedTypes.includes(file.type)) {
+                        const uniqueId = Date.now() + Math.random().toString(36).substr(2, 9);
+                        const fileUrl = URL.createObjectURL(file);
+                        selectedImages.push({ id: uniqueId, file: file, url: fileUrl });
+                    } else {
+                        window.showGlobalError(`Tệp "${file.name}" không phải định dạng ảnh được hỗ trợ (JPG, PNG, GIF, WEBP).`);
+                    }
+                });
+                renderImageThumbnails();
+            }
+
+            function renderImageThumbnails() {
+                imageGrid.innerHTML = '';
+                selectedImages.forEach(imageData => {
+                    const colDiv = document.createElement('div');
+                    colDiv.className = 'col-6 col-sm-4 col-md-3';
+                    
+                    const thumbWrapper = document.createElement('div');
+                    thumbWrapper.className = 'media-thumbnail-container position-relative rounded-3 border shadow-sm w-100 overflow-hidden bg-light cursor-pointer';
+                    thumbWrapper.style.paddingBottom = '100%'; 
+                    
+                    const img = document.createElement('img');
+                    img.src = imageData.url;
+                    img.className = 'media-thumbnail-img position-absolute top-0 start-0 w-100 h-100 transition-all';
+                    img.style.objectFit = 'cover';
+                    
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'media-delete-btn btn btn-danger btn-sm position-absolute rounded-circle shadow transition-opacity d-flex align-items-center justify-content-center p-0';
+                    deleteBtn.style.top = '0.5rem';
+                    deleteBtn.style.right = '0.5rem';
+                    deleteBtn.style.width = '24px';
+                    deleteBtn.style.height = '24px';
+                    deleteBtn.style.zIndex = '10';
+                    deleteBtn.innerHTML = '<span class="material-symbols-outlined fs-6" style="margin-top:-1px;margin-left:-1px;">close</span>';
+                    
+                    deleteBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        URL.revokeObjectURL(imageData.url);
+                        selectedImages = selectedImages.filter(img => img.id !== imageData.id);
+                        renderImageThumbnails();
+                    });
+
+                    thumbWrapper.appendChild(img);
+                    thumbWrapper.appendChild(deleteBtn);
+                    colDiv.appendChild(thumbWrapper);
+                    imageGrid.appendChild(colDiv);
+                });
+            }
+
+            // Videos
+            const videoInputList = document.getElementById('video-input-list');
+            const btnAddAnotherVideo = document.getElementById('btn-add-another-video');
+
+            function handleVideoAddClick(itemContainer) {
+                const inputEl = itemContainer.querySelector('.video-url-input');
+                const previewContainer = itemContainer.querySelector('.video-preview-container');
+                const url = inputEl.value.trim();
+                
+                if (!url) return;
+
+                const videoId = extractYouTubeID(url);
+                if (videoId) {
+                    previewContainer.innerHTML = `<iframe class="w-100 h-100 position-absolute top-0 start-0" src="https://www.youtube.com/embed/${videoId}" frameborder="0" allowfullscreen></iframe>`;
+                    inputEl.classList.add('is-valid');
+                    inputEl.classList.remove('is-invalid');
+                } else {
+                    inputEl.classList.add('is-invalid');
+                    inputEl.classList.remove('is-valid');
+                    window.showGlobalError("Vui lòng cung cấp liên kết video YouTube hợp lệ.");
+                }
+            }
+
+            const initialVideoItem = videoInputList.querySelector('.video-item');
+            initialVideoItem.querySelector('.btn-add-video-url').addEventListener('click', () => handleVideoAddClick(initialVideoItem));
+            initialVideoItem.querySelector('.btn-remove-video-item').addEventListener('click', () => initialVideoItem.remove());
+
+            btnAddAnotherVideo.addEventListener('click', () => {
+                const newItem = document.createElement('div');
+                newItem.className = 'video-item border rounded-3 p-3 bg-white shadow-sm position-relative mt-4';
+                
+                newItem.innerHTML = `
+                    <button type="button" class="btn btn-sm btn-outline-danger position-absolute btn-remove-video-item d-flex align-items-center justify-content-center p-1 rounded-circle" style="top: -0.75rem; right: -0.75rem; background: white; width: 24px; height: 24px; z-index: 10;">
+                        <span class="material-symbols-outlined fs-6" style="margin-left: -1px; margin-top: -1px;">close</span>
+                    </button>
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col position-relative">
+                            <label class="form-label small fw-medium text-dark">Liên kết Video YouTube</label>
+                            <input type="url" class="form-control video-url-input" placeholder="https://www.youtube.com/watch?v=...">
+                            <div class="invalid-tooltip shadow-sm">
+                                Vui lòng nhập liên kết YouTube hợp lệ.
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-primary bg-primary-blue border-primary-blue btn-add-video-url">Thêm</button>
+                        </div>
+                    </div>
+                    <div class="video-preview-wrapper mt-2">
+                        <h6 class="small fw-medium text-secondary mb-2">Xem trước Video</h6>
+                        <div class="video-preview-container ratio ratio-16x9 bg-light rounded-3 overflow-hidden border">
+                            <div class="d-flex flex-column align-items-center justify-content-center text-secondary h-100 position-absolute w-100">
+                                <span class="material-symbols-outlined opacity-25" style="font-size: 48px;">smart_display</span>
+                                <span class="small fst-italic mt-2">Chỗ trống xem trước YouTube</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                newItem.querySelector('.btn-add-video-url').addEventListener('click', () => handleVideoAddClick(newItem));
+                newItem.querySelector('.btn-remove-video-item').addEventListener('click', () => newItem.remove());
+                videoInputList.appendChild(newItem);
+            });
+
+            // Compression Tool
+            async function compressImage(file, maxDimension = 1920) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.src = URL.createObjectURL(file);
+                    img.onload = () => {
+                        URL.revokeObjectURL(img.src);
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxDimension || height > maxDimension) {
+                            if (width > height) {
+                                height = Math.round((height * maxDimension) / width);
+                                width = maxDimension;
+                            } else {
+                                width = Math.round((width * maxDimension) / height);
+                                height = maxDimension;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        canvas.toBlob((blob) => {
+                            if (!blob) return reject(new Error('Blob failed'));
+                            resolve(new File([blob], file.name, { type: 'image/jpeg', lastModified: Date.now() }));
+                        }, 'image/jpeg', 0.8);
+                    };
+                    img.onerror = reject;
+                });
+            }
+
+            // Save via Fetch to Proxy
+            const btnSaveChanges = document.getElementById('btn-save-changes');
+            const btnCancelModal = document.getElementById('btn-cancel-modal');
+            const progressContainer = document.getElementById('upload-progress-container');
+            const progressBar = document.getElementById('upload-progress-bar');
+            const progressText = document.getElementById('progress-text');
+            const progressPercent = document.getElementById('progress-percent');
+
+            btnSaveChanges.addEventListener('click', async () => {
+                progressText.innerText = 'Đang chuẩn bị một chút để gửi đi...';
+                progressBar.style.width = '0%';
+                progressPercent.innerText = '0%';
+                const allVideoInputs = document.querySelectorAll('.video-url-input');
+                const videoUrlsToUpload = Array.from(allVideoInputs)
+                                        .map(input => input.value.trim())
+                                        .filter(url => url !== "");
+                
+                // Final Validation before starting upload process
+                for (const url of videoUrlsToUpload) {
+                    if (!extractYouTubeID(url)) {
+                        window.showGlobalError("Một hoặc nhiều liên kết video không hợp lệ. Vui lòng kiểm tra lại.");
+                        switchTab('videos');
+                        return;
+                    }
+                }
+
+                if (selectedImages.length === 0 && videoUrlsToUpload.length === 0) {
+                    window.showGlobalError("Vui lòng chọn ảnh hoặc thêm liên kết video để tải lên.");
+                    return;
+                }
+
+                // Disable UX and Transform Button into a Circle
+                btnSaveChanges.disabled = true;
+                btnCancelModal.disabled = true;
+                
+                btnSaveChanges.style.minWidth = '42px';
+                btnSaveChanges.style.width = '42px';
+                btnSaveChanges.style.padding = '0';
+                btnSaveChanges.style.borderRadius = '50%';
+                
+                document.getElementById('save-spinner').style.display = 'block';
+                document.getElementById('save-text').style.display = 'none';
+                
+                // Show Progress Bar
+                progressContainer.classList.remove('d-none');
+                progressBar.style.width = '0%';
+                progressPercent.innerText = '0%';
+                
+                let successCount = 0;
+                let errorOccurred = false;
+
+                try {
+                    // Pre-calculate chunks for progress bar logic
+                    const MAX_BATCH_SIZE = 10;
+                    const allVideoInputs = document.querySelectorAll('.video-url-input');
+                    const videoUrlsToUpload = Array.from(allVideoInputs)
+                                            .map(input => input.value.trim())
+                                            .filter(url => url && extractYouTubeID(url));
+                    
+                    let totalTasks = 0;
+                    if (selectedImages.length > 0) {
+                        totalTasks += 1; // 1 whole task for parallel compression phase
+                        totalTasks += Math.ceil(selectedImages.length / MAX_BATCH_SIZE); // N tasks for each image chunk upload
+                    }
+                    if (videoUrlsToUpload.length > 0) totalTasks += 1; // 1 task for single video batch endpoint
+                    
+                    if (totalTasks === 0) {
+                        bsUploadModal.hide(); // No files
+                        return;
+                    }
+
+                    let completedTasks = 0;
+                    const incrementProgress = (statusMsg) => {
+                        completedTasks++;
+                        const percent = Math.min(100, Math.round((completedTasks / totalTasks) * 100));
+                        progressBar.style.width = `${percent}%`;
+                        progressPercent.innerText = `${percent}%`;
+                        if (statusMsg) progressText.innerText = statusMsg;
+                    };
+
+                    // 1. Process Images
+                    if (selectedImages.length > 0) {
+                        progressText.innerText = `Đang xử lý ${selectedImages.length} ảnh để tải lên nhanh hơn...`;
+
+                        const compressionPromises = selectedImages.map(async (imgObj) => {
+                            try {
+                                // Skip compression if file size is less than 1MB
+                                if (imgObj.file.size < 1 * 1024 * 1024) {
+                                    return imgObj.file;
+                                }
+                                return await compressImage(imgObj.file, 1920);
+                            } catch (err) {
+                                console.warn("Compression failed, using original file", err);
+                                return imgObj.file; // Fallback
+                            }
+                        });
+                        
+                        const compressedImages = await Promise.all(compressionPromises);
+                        incrementProgress("Đã xong phần xử lý! Đang bắt đầu gửi ảnh lên hệ thống...");
+
+                        for (let i = 0; i < compressedImages.length; i += MAX_BATCH_SIZE) {
+                            const chunkNum = Math.ceil(i/MAX_BATCH_SIZE) + 1;
+                            const totalChunks = Math.ceil(compressedImages.length/MAX_BATCH_SIZE);
+                            progressText.innerText = `Đang gửi nhóm ảnh ${chunkNum}/${totalChunks}...`;
+
+                            const chunk = compressedImages.slice(i, i + MAX_BATCH_SIZE);
+                            const formData = new FormData();
+                            chunk.forEach(file => formData.append('files', file));
+                            
+                            const response = await fetch(`?handler=UploadImages&id=@Model.CompetitionId`, {
+                                method: 'POST',
+                                headers: { 'RequestVerificationToken': AntiForgeryToken },
+                                body: formData
+                            });
+
+                            if (!response.ok) {
+                                errorOccurred = true;
+                                console.error("Image upload failed for chunk", await response.text());
+                            } else {
+                                successCount++;
+                            }
+
+                            incrementProgress();
+                        }
+                    }
+
+                    // 2. Process Videos (Batch)
+                    if (videoUrlsToUpload.length > 0) {
+                        progressText.innerText = "Đang lưu thông tin các video YouTube của bạn...";
+                        
+                        const response = await fetch(`?handler=UploadVideoBatch&id=@Model.CompetitionId`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': AntiForgeryToken
+                            },
+                            body: JSON.stringify({ YoutubeUrls: videoUrlsToUpload })
+                        });
+
+                        if (!response.ok) {
+                            errorOccurred = true;
+                            console.error("Video batch upload failed", await response.text());
+                        } else {
+                            successCount++;
+                        }
+
+                        incrementProgress("Chờ một xíu, đang hoàn tất những bước cuối cùng...");
+                    }
+
+                    if (!errorOccurred && successCount > 0) {
+                        progressText.innerText = "Tuyệt vời! Đang cập nhật lại thư viện cho bạn...";
+                        progressBar.classList.add('bg-success'); // Turn green
+                        progressBar.classList.remove('bg-primary-blue');
+                        setTimeout(() => window.location.reload(), 500);
+                    } else if (errorOccurred && successCount > 0) {
+                        window.showGlobalError("Một số tệp đã được tải lên, nhưng có lỗi xảy ra ở các tệp khác. Đang tải lại...");
+                        window.location.reload();
+                    } else if (errorOccurred && successCount === 0) {
+                        window.showGlobalError("Tải lên thất bại hoàn toàn. Vui lòng kiểm tra console hoặc thử lại.");
+                    } else {
+                        bsUploadModal.hide(); // Closed without any files to upload
+                    }
+
+                } catch (generalError) {
+                    console.error("Critical submission error:", generalError);
+                    window.showGlobalError("Đã xảy ra lỗi mạng.");
+                } finally {
+                    // Revert button styling
+                    btnSaveChanges.disabled = false;
+                    btnCancelModal.disabled = false;
+                    btnSaveChanges.style.minWidth = '140px';
+                    btnSaveChanges.style.width = 'auto';
+                    btnSaveChanges.style.padding = '';
+                    btnSaveChanges.style.borderRadius = '8px';
+                    
+                    document.getElementById('save-spinner').style.display = 'none';
+                    document.getElementById('save-text').style.display = 'block';
+                    
+                    if (errorOccurred || successCount === 0) {
+                        progressContainer.classList.add('d-none');
+                    }
+                }
+            });
+        });
+    </script>
+}

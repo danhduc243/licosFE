@@ -1,0 +1,299 @@
+@page "/V2/Mentor/Dashboard"
+@model licos_fe.Pages.V2.Mentor.DashboardModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Bảng điều khiển Mentor";
+    ViewData["RoleBadge"] = "MENTOR";
+    ViewData["ActivePage"] = "MentorDashboard";
+
+    var timeZoneLabel = licos_fe.Auth.UserTimeZoneHelper.FormatTimeZoneLabel(Model.UserTimeZoneId);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-mentor.css" asp-append-version="true" />
+}
+
+<div class="v2-mentor-shell">
+    @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+    {
+        <div class="alert alert-success">@Model.FlashSuccess</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+    {
+        <div class="alert alert-warning">@Model.FlashError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    <div class="v2-mentor-header mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Điều hành Mentor</h2>
+            <p class="text-muted mb-0">Duyệt cuộc thi chờ publish và theo dõi các cuộc thi đang vận hành.</p>
+        </div>
+        <div class="small text-muted">Múi giờ hiển thị: <strong>@timeZoneLabel</strong></div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="v2-mentor-stat-card is-warning h-100">
+                <div class="v2-mentor-stat-icon">
+                    <i class="bi bi-file-earmark-text"></i>
+                </div>
+                <div>
+                    <div class="v2-mentor-stat-label">Chờ xác thực</div>
+                    <div class="v2-mentor-stat-value">@Model.PendingVerificationCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="v2-mentor-stat-card is-success h-100">
+                <div class="v2-mentor-stat-icon">
+                    <i class="bi bi-play-circle"></i>
+                </div>
+                <div>
+                    <div class="v2-mentor-stat-label">Đang hoạt động</div>
+                    <div class="v2-mentor-stat-value">@Model.OngoingActiveCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="v2-mentor-stat-card is-info h-100">
+                <div class="v2-mentor-stat-icon">
+                    <i class="bi bi-check2-all"></i>
+                </div>
+                <div>
+                    <div class="v2-mentor-stat-label">Sự kiện đã hoàn tất</div>
+                    <div class="v2-mentor-stat-value">@Model.CompletedEventsCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="v2-mentor-section" id="pending-review">
+        <div class="v2-mentor-section-header">
+            <h4 class="mb-0"><i class="bi bi-exclamation-circle-fill text-warning me-2"></i>Chờ duyệt xuất bản</h4>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="px-4 py-3">Tên cuộc thi</th>
+                        <th class="py-3">Ban tổ chức</th>
+                        <th class="py-3">Mốc thời gian đề xuất (@timeZoneLabel)</th>
+                        <th class="py-3">Ngày gửi duyệt (@timeZoneLabel)</th>
+                        <th class="py-3 text-end px-4">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.PendingCompetitions.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="py-4 text-center text-muted">Không có cuộc thi nào đang chờ mentor duyệt.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in Model.PendingCompetitions)
+                    {
+                        var organizerName = Model.ResolveOrganizerDisplayName(item);
+                        var organizerEmail = Model.ResolveOrganizerEmail(item);
+                        var organizerAvatarUrl = Model.ResolveOrganizerAvatarUrl(item);
+
+                        <tr>
+                            <td class="px-4 py-3">
+                                <div class="fw-semibold text-dark">@item.Title</div>
+                                <div class="small text-muted">
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border">@item.CompetitionCode</span>
+                                    <span>@item.FundingSourceCode</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="v2-mentor-organizer">
+                                    <img src="@organizerAvatarUrl" alt="@organizerName" class="rounded-circle" width="32" height="32" />
+                                    <div>
+                                        <div class="small fw-semibold">@organizerName</div>
+                                        @if (!string.IsNullOrWhiteSpace(organizerEmail))
+                                        {
+                                            <div class="small text-muted">@organizerEmail</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small text-muted">
+                                    <div><i class="bi bi-calendar-event me-1"></i>Đăng ký: @TimeZoneDateTimeHelper.Format(item.RegistrationOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(item.RegistrationCloseAt, Model.UserTimeZoneId)</div>
+                                    <div><i class="bi bi-upload me-1"></i>Nộp bài: @TimeZoneDateTimeHelper.Format(item.SubmissionOpenAt, Model.UserTimeZoneId) - @TimeZoneDateTimeHelper.Format(item.SubmissionCloseAt, Model.UserTimeZoneId)</div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="small text-muted">@TimeZoneDateTimeHelper.Format(item.MentorReviewRequestedAt, Model.UserTimeZoneId)</span>
+                            </td>
+                            <td class="text-end px-4">
+                                <a class="btn btn-sm btn-primary fw-semibold"
+                                   asp-page="/V2/Mentor/Verification"
+                                   asp-route-id="@item.CompetitionId">
+                                    Xem duyệt &amp; phê duyệt
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="v2-mentor-section mt-4">
+        <div class="v2-mentor-section-header">
+            <h4 class="mb-0"><i class="bi bi-activity text-success me-2"></i>Các cuộc thi đang hoạt động</h4>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="px-4 py-3">Tên cuộc thi</th>
+                        <th class="py-3">Ban tổ chức</th>
+                        <th class="py-3">Giai đoạn hiện tại</th>
+                        <th class="py-3">Trạng thái hệ thống</th>
+                        <th class="py-3 text-end px-4">Giám sát</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.OngoingCompetitions.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="py-4 text-center text-muted">Không có cuộc thi vận hành để theo dõi.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in Model.OngoingCompetitions)
+                    {
+                        var organizerName = Model.ResolveOrganizerDisplayName(item);
+                        var organizerEmail = Model.ResolveOrganizerEmail(item);
+                        var organizerAvatarUrl = Model.ResolveOrganizerAvatarUrl(item);
+                        var isPaused = string.Equals(item.StatusCode, "PAUSED", StringComparison.OrdinalIgnoreCase);
+                        var stageCode = isPaused && !string.IsNullOrWhiteSpace(item.PreviousStatusCode)
+                            ? item.PreviousStatusCode!
+                            : item.StatusCode;
+
+                        <tr class="@(isPaused ? "table-danger bg-opacity-10" : string.Empty)">
+                            <td class="px-4 py-3">
+                                <div class="fw-semibold @(isPaused ? "text-danger" : "text-dark")">@item.Title</div>
+                                <div class="small text-muted">@item.ParticipationModeCode · @item.EvaluationModeCode</div>
+                            </td>
+                            <td>
+                                <div class="v2-mentor-organizer">
+                                    <img src="@organizerAvatarUrl" alt="@organizerName" class="rounded-circle" width="32" height="32" />
+                                    <div>
+                                        <div class="small fw-semibold">@organizerName</div>
+                                        @if (!string.IsNullOrWhiteSpace(organizerEmail))
+                                        {
+                                            <div class="small text-muted">@organizerEmail</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge @(isPaused ? "bg-secondary text-secondary border-secondary" : "bg-primary text-primary border-primary") bg-opacity-10 border border-opacity-25 px-2 py-1">@stageCode</span>
+                            </td>
+                            <td>
+                                @if (isPaused)
+                                {
+                                    <div class="small fw-semibold text-danger"><i class="bi bi-pause-circle-fill me-1"></i>Tạm dừng</div>
+                                }
+                                else
+                                {
+                                    <div class="small fw-semibold text-success"><i class="bi bi-play-circle-fill me-1"></i>Đang hoạt động</div>
+                                }
+                            </td>
+                            <td class="text-end px-4">
+                                <a asp-page="/V2/Mentor/Monitor"
+                                   asp-route-id="@item.CompetitionId"
+                                   class="btn btn-sm @(isPaused ? "btn-danger" : "btn-outline-dark")">
+                                    <i class="bi @(isPaused ? "bi-shield-exclamation" : "bi-shield-lock") me-1"></i>Bảng điều khiển
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="v2-mentor-section mt-4">
+        <div class="v2-mentor-section-header">
+            <h4 class="mb-0"><i class="bi bi-archive text-secondary me-2"></i>Cuộc thi đã đóng</h4>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="px-4 py-3">Tên cuộc thi</th>
+                        <th class="py-3">Ban tổ chức</th>
+                        <th class="py-3">Thời điểm đóng (@timeZoneLabel)</th>
+                        <th class="py-3">Ngân sách đã duyệt</th>
+                        <th class="py-3 text-end px-4">Báo cáo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.ClosedCompetitions.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="py-4 text-center text-muted">Không có cuộc thi CLOSED để xem báo cáo.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var item in Model.ClosedCompetitions)
+                    {
+                        var organizerName = Model.ResolveOrganizerDisplayName(item);
+                        var organizerEmail = Model.ResolveOrganizerEmail(item);
+                        var organizerAvatarUrl = Model.ResolveOrganizerAvatarUrl(item);
+
+                        <tr>
+                            <td class="px-4 py-3">
+                                <div class="fw-semibold text-dark">@item.Title</div>
+                                <div class="small text-muted">@item.CompetitionCode</div>
+                            </td>
+                            <td>
+                                <div class="v2-mentor-organizer">
+                                    <img src="@organizerAvatarUrl" alt="@organizerName" class="rounded-circle" width="32" height="32" />
+                                    <div>
+                                        <div class="small fw-semibold">@organizerName</div>
+                                        @if (!string.IsNullOrWhiteSpace(organizerEmail))
+                                        {
+                                            <div class="small text-muted">@organizerEmail</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="small text-muted">@TimeZoneDateTimeHelper.Format(item.ClosedAt, Model.UserTimeZoneId)</span>
+                            </td>
+                            <td>
+                                <span class="small fw-semibold">@item.TotalBudgetVnd.ToString("N0") VND</span>
+                            </td>
+                            <td class="text-end px-4">
+                                <a asp-page="/V2/Mentor/Closed"
+                                   asp-route-id="@item.CompetitionId"
+                                   class="btn btn-sm btn-outline-secondary">
+                                    Xem báo cáo
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

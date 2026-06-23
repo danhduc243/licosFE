@@ -1,0 +1,925 @@
+@page
+@model licos_fe.Pages.Competitions.ManageAppealsModel
+@{
+    ViewData["Title"] = "Quản Lý Khiếu Nại";
+}
+
+<style>
+    body {
+        background-color: #f8f9fa;
+    }
+
+    .manage-header {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        color: white;
+        padding: 2.5rem 0;
+        margin-bottom: 2rem;
+        border-radius: 0 0 16px 16px;
+    }
+
+    .stat-card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        background: #fff;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+    }
+
+    .appeals-table-card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        background: #fff;
+        overflow: hidden;
+    }
+
+    .appeals-table thead th {
+        background: #f8f9fa;
+        border-bottom: 2px solid #e9ecef;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #6c757d;
+        font-weight: 700;
+        padding: 0.875rem 1rem;
+        white-space: nowrap;
+    }
+
+    .appeals-table tbody td {
+        padding: 0.875rem 1rem;
+        vertical-align: middle;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .appeals-table tbody tr {
+        transition: background-color 0.15s;
+    }
+
+    .appeals-table tbody tr:hover {
+        background-color: #f8f9fe;
+    }
+
+    .appeals-table tbody tr.row-resolved {
+        opacity: 0.7;
+    }
+
+    .appeals-table tbody tr.row-resolved:hover {
+        opacity: 1;
+    }
+
+    .badge-processing {
+        background: rgba(13, 110, 253, 0.1);
+        color: #0d6efd;
+        border: 1px solid rgba(13, 110, 253, 0.25);
+    }
+
+    .badge-processed {
+        background: rgba(25, 135, 84, 0.1);
+        color: #198754;
+        border: 1px solid rgba(25, 135, 84, 0.25);
+    }
+
+    .badge-rejected {
+        background: rgba(220, 53, 69, 0.1);
+        color: #dc3545;
+        border: 1px solid rgba(220, 53, 69, 0.25);
+    }
+
+    .badge-unknown {
+        background: rgba(108, 117, 125, 0.1);
+        color: #6c757d;
+        border: 1px solid rgba(108, 117, 125, 0.25);
+    }
+
+    .badge-user-approved {
+        background: rgba(25, 135, 84, 0.12);
+        color: #198754;
+        border: 1px solid rgba(25, 135, 84, 0.3);
+    }
+
+    .badge-user-rejected {
+        background: rgba(220, 53, 69, 0.12);
+        color: #dc3545;
+        border: 1px solid rgba(220, 53, 69, 0.3);
+    }
+
+    .btn-review {
+        background: linear-gradient(135deg, #0d6efd, #0a58ca);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.425rem 1rem;
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+
+    .btn-review:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(13, 110, 253, 0.35);
+        color: white;
+    }
+
+    .btn-history {
+        background: #fff;
+        color: #6c757d;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.425rem 1rem;
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+
+    .btn-history:hover {
+        background: #f8f9fa;
+        border-color: #adb5bd;
+        color: #495057;
+    }
+
+    .reason-text {
+        font-size: 0.8rem;
+        color: #6c757d;
+        font-style: italic;
+        line-height: 1.5;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-width: 220px;
+    }
+
+    /* Modal styles */
+    .modal-content {
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    }
+
+    .modal-header {
+        border-bottom: 1px solid #f0f0f0;
+        padding: 1.25rem 1.5rem;
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+    }
+
+    .modal-footer {
+        border-top: 1px solid #f0f0f0;
+        padding: 1rem 1.5rem;
+    }
+
+    .detail-box {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+    }
+
+    .detail-label {
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #adb5bd;
+        margin-bottom: 0.25rem;
+    }
+
+    .reason-box {
+        background: #eef2ff;
+        border: 1px solid #c7d2fe;
+        border-radius: 10px;
+        padding: 1rem;
+    }
+
+    .timeline-event {
+        background: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 1rem;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    .score-change-box {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+    }
+
+    .score-kept-box {
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 0.35rem 0.6rem;
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #adb5bd;
+    }
+
+    .empty-state i {
+        font-size: 3rem;
+        opacity: 0.3;
+        margin-bottom: 1rem;
+    }
+
+    .search-box {
+        position: relative;
+    }
+
+    .search-box i {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #adb5bd;
+    }
+
+    .search-box input {
+        padding-left: 36px;
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+        background: #f8f9fa;
+        font-size: 0.85rem;
+    }
+
+    .search-box input:focus {
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    }
+
+    .judge-progress {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.75rem;
+    }
+
+    .judge-progress-bar {
+        width: 60px;
+        height: 6px;
+        background: #e9ecef;
+        border-radius: 3px;
+        overflow: hidden;
+    }
+
+    .judge-progress-fill {
+        height: 100%;
+        border-radius: 3px;
+        transition: width 0.3s ease;
+    }
+
+    /* Smooth appearance */
+    .fade-in-alert {
+        animation: fadeSlideIn 0.4s ease-out;
+    }
+
+    @@keyframes fadeSlideIn {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<div class="manage-header">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-2">
+                <li class="breadcrumb-item">
+                    <a asp-page="/Competitions/Browse" class="text-white-50 text-decoration-none">Cuộc Thi</a>
+                </li>
+                <li class="breadcrumb-item active text-white" aria-current="page">Quản Lý Khiếu Nại</li>
+            </ol>
+        </nav>
+        <h1 class="fw-bold mb-2">
+            <i class="bi bi-clipboard-check me-2"></i>Khiếu Nại & Chốt Kết Quả
+        </h1>
+        <p class="lead opacity-75 mb-0">
+            Quản lý và giải quyết các phản hồi từ thí sinh trong các cuộc thi của bạn.
+        </p>
+    </div>
+</div>
+
+<div class="container pb-5">
+
+    <!-- ═══════════ ALERTS ═══════════ -->
+    @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            <span class="fw-medium">@Model.SuccessMessage</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <span class="fw-medium">@Model.ErrorMessage</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ═══════════ STATISTICS CARDS ═══════════ -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="stat-card p-3 d-flex align-items-center gap-3">
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-inbox-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Tổng Số Đơn</div>
+                    <div class="fs-4 fw-bold">@Model.TotalCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card p-3 d-flex align-items-center gap-3">
+                <div class="stat-icon" style="background: rgba(220,53,69,0.1); color: #dc3545;">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Chờ Xử Lý</div>
+                    <div class="fs-4 fw-bold">
+                        @Model.PendingCount
+                        @if (Model.PendingCount > 0)
+                        {
+                            <span class="badge bg-danger rounded-pill ms-1" style="font-size: 0.6rem; vertical-align: middle;">Cần thao tác</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card p-3 d-flex align-items-center gap-3">
+                <div class="stat-icon" style="background: rgba(25,135,84,0.1); color: #198754;">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-medium">Đã Giải Quyết</div>
+                    <div class="fs-4 fw-bold">@Model.ResolvedCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ MAIN TABLE ═══════════ -->
+    <div class="appeals-table-card">
+        <!-- Table Header -->
+        <div class="p-3 border-bottom d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+            <h5 class="fw-bold mb-0">
+                <i class="bi bi-list-ul me-2 text-primary"></i>Danh Sách Phiếu Khiếu Nại
+            </h5>
+            <form method="get" class="search-box mb-0">
+                <i class="bi bi-search"></i>
+                <input type="text"
+                       name="SearchQuery"
+                       value="@Model.SearchQuery"
+                       placeholder="Tìm kiếm theo tên, email..."
+                       class="form-control form-control-sm"
+                       style="width: 260px;" />
+            </form>
+        </div>
+
+        @if (Model.PagedAppeals.Any())
+        {
+            <div class="table-responsive">
+                <table class="table appeals-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Cuộc Thi</th>
+                            <th>Thí Sinh</th>
+                            <th>Lý Do</th>
+                            <th class="text-center">Tiến Trình</th>
+                            <th class="text-center">Trạng Thái</th>
+                            <th class="text-end">Thao Tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var appeal in Model.PagedAppeals)
+                        {
+                            var isPending = appeal.StatusCode?.ToUpperInvariant() == "PROCESSING";
+                            var rowClass = isPending ? "" : "row-resolved";
+                            var userResolved = appeal.CurrentUserHasResolved;
+
+                            <tr class="@rowClass">
+                                <td>
+                                    <div class="fw-semibold text-dark text-truncate" style="max-width: 180px;">
+                                        @(appeal.CompetitionTitle ?? "—")
+                                    </div>
+                                    <div class="text-muted small mt-1">
+                                        <i class="bi bi-clock me-1"></i>@Model.GetRelativeTime(appeal.SubmittedAt)
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-primary small">@@@(appeal.RequesterUserName ?? "—")</div>
+                                    <div class="text-muted small">
+                                        @{
+                                            var subEvent = appeal.Events.FirstOrDefault(e => e.EventTypeCode == "SUBMITTED");
+                                            decimal? origScore = default;
+                                            if (subEvent != null && decimal.TryParse(subEvent.OldValue, out var val))
+                                            {
+                                                origScore = val;
+                                            }
+                                            else
+                                            {
+                                                origScore = appeal.OfficialScoreValue;
+                                            }
+                                        }
+                                        Điểm: <strong>@(origScore?.ToString("0.##") ?? "N/A")</strong>
+                                        @if (appeal.FinalResolvedScore.HasValue)
+                                        {
+                                            <span class="text-success ms-1">
+                                                → <strong>@appeal.FinalResolvedScore.Value.ToString("0.##")</strong>
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <p class="reason-text mb-0">"@appeal.AppealReason"</p>
+                                </td>
+                                <td class="text-center">
+                                    @if (appeal.TotalJudgesRequired > 0)
+                                    {
+                                        var pct = appeal.TotalJudgesRequired > 0
+                                            ? (int)(appeal.TotalJudgesResponded * 100.0 / appeal.TotalJudgesRequired)
+                                            : 0;
+                                        var barColor = pct >= 100 ? "#198754" : pct > 0 ? "#fd7e14" : "#dee2e6";
+                                        <div class="judge-progress">
+                                            <div class="judge-progress-bar">
+                                                <div class="judge-progress-fill" style="width: @(pct)%; background: @barColor;"></div>
+                                            </div>
+                                            <span class="text-muted">@appeal.TotalJudgesResponded/@appeal.TotalJudgesRequired</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill px-2 py-1 @Model.GetBadgeClass(appeal.StatusCode)" style="font-size: 0.7rem;">
+                                        @Model.GetStatusText(appeal.StatusCode)
+                                    </span>
+                                    @if (userResolved && isPending)
+                                    {
+                                        <div class="mt-1">
+                                            <span class="badge rounded-pill px-2 py-1 @(appeal.CurrentUserEventTypeCode == "APPROVED" ? "badge-user-approved" : "badge-user-rejected")" style="font-size: 0.6rem;">
+                                                <i class="bi bi-check2 me-1"></i>Bạn: @(appeal.CurrentUserEventTypeCode == "APPROVED" ? "Chấp thuận" : "Từ chối")
+                                            </span>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (isPending && !userResolved)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-review btn-resolve-appeal"
+                                                data-case-id="@appeal.AppealCaseId">
+                                            <i class="bi bi-eye me-1"></i>Xem Xét
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-history btn-view-history"
+                                                data-case-id="@appeal.AppealCaseId">
+                                            <i class="bi bi-clock-history me-1"></i>Lịch Sử
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination Controls -->
+            @if (Model.TotalPages > 1)
+            {
+                <div class="px-3 py-2 border-top border-bottom bg-white d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">
+                        Hiển thị trang @Model.PageIndex trên @Model.TotalPages
+                    </span>
+                    <ul class="pagination pagination-sm mx-0 my-0">
+                        <li class="page-item @(Model.PageIndex <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="?SearchQuery=@Model.SearchQuery&PageIndex=@(Model.PageIndex - 1)">Trước</a>
+                        </li>
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(Model.PageIndex == i ? "active" : "")">
+                                <a class="page-link" href="?SearchQuery=@Model.SearchQuery&PageIndex=@i">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.PageIndex >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="?SearchQuery=@Model.SearchQuery&PageIndex=@(Model.PageIndex + 1)">Sau</a>
+                        </li>
+                    </ul>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-inbox d-block"></i>
+                <p class="mb-0">Chưa có đơn khiếu nại nào được nộp.</p>
+            </div>
+        }
+
+        <div class="p-3 border-top bg-light">
+            <p class="text-muted small mb-0 fst-italic">
+                <i class="bi bi-info-circle me-1"></i>
+                Vui lòng xem xét kỹ lưỡng các minh chứng đi kèm. Phản hồi của bạn sẽ được lưu vào lịch sử và gửi trực tiếp đến thí sinh.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ RESOLVE MODAL ═══════════ -->
+<div class="modal fade" id="resolveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-clipboard-check text-primary me-2"></i>Giải Quyết Khiếu Nại
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <form method="post" asp-page-handler="Resolve">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ResolveAppealCaseId" id="resolveAppealCaseId" />
+
+                <div class="modal-body">
+                    <!-- Info boxes -->
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <div class="detail-box">
+                                <div class="detail-label">Cuộc Thi</div>
+                                <div class="fw-semibold small text-truncate" id="resolveCompTitle">—</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-box">
+                                <div class="detail-label">Thí Sinh</div>
+                                <div class="fw-semibold small text-primary" id="resolveUserName">—</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="detail-box">
+                                <div class="detail-label">Điểm Hiện Tại</div>
+                                <div class="fw-bold fs-5 text-danger" id="resolveCurrentScore">—</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Judge progress info -->
+                    <div class="alert alert-info bg-info bg-opacity-10 border-0 mb-3 py-2" id="resolveJudgeProgress">
+                        <small class="text-info fw-semibold">
+                            <i class="bi bi-people-fill me-1"></i>
+                            Tiến trình: <span id="resolveJudgeCount">0/0</span> giám khảo đã xử lý
+                        </small>
+                    </div>
+
+                    <!-- Appeal reason -->
+                    <div class="reason-box mb-4">
+                        <div class="detail-label text-primary">Nội dung khiếu nại</div>
+                        <p class="mb-0 small text-dark fst-italic" id="resolveReason">"..."</p>
+                    </div>
+
+                    <!-- Action select -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Thao Tác Xử Lý</label>
+                        <select name="ResolveActionTaken" id="resolveAction"
+                                class="form-select" onchange="onActionChange()">
+                            <option value="REJECTED">Từ Chối – Giữ nguyên kết quả</option>
+                            <option value="ADJUSTED_SCORE">Chấp Thuận – Chuyển sang chấm lại điểm</option>
+                        </select>
+                        <div class="form-text" id="actionHelpText">
+                            Từ chối khiếu nại và giữ nguyên điểm số hiện tại.
+                        </div>
+                    </div>
+
+                    <!-- Resolution summary (only for REJECTED) -->
+                    <div class="mb-0" id="summaryGroup">
+                        <label class="form-label fw-bold small">Ghi Chú Xử Lý</label>
+                        <textarea name="ResolveResolutionSummary" id="resolveSummary"
+                                  rows="3" required
+                                  class="form-control"
+                                  placeholder="Giải thích lý do từ chối khiếu nại..."></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary px-4 rounded-pill" data-bs-dismiss="modal">
+                        Hủy bỏ
+                    </button>
+                    <button type="submit" id="resolveSubmitBtn"
+                            class="btn btn-success px-4 rounded-pill fw-bold shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Xác Nhận & Lưu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ HISTORY MODAL ═══════════ -->
+<div class="modal fade" id="historyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-clock-history text-primary me-2"></i>Lịch Sử Khiếu Nại
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="historyModalBody">
+                <!-- Filled by JS -->
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-dark w-100 rounded-pill fw-bold" data-bs-dismiss="modal">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ──── Serialize all appeals data ────
+        const appealsData = @Html.Raw(Json.Serialize(Model.Appeals.Select(a => new {
+            a.AppealCaseId,
+            CompetitionTitle = a.CompetitionTitle ?? "—",
+            RequesterUserName = a.RequesterUserName ?? "—",
+            a.StatusCode,
+            a.AppealReason,
+            a.ResolutionSummary,
+            a.RowVersion,
+            a.SubmissionId,
+            a.CompetitionId,
+            OfficialScoreValue = a.OfficialScoreValue?.ToString("0.##") ?? "N/A",
+            FinalResolvedScore = a.FinalResolvedScore?.ToString("0.##"),
+            a.TotalJudgesRequired,
+            a.TotalJudgesResponded,
+            a.CurrentUserHasResolved,
+            a.CurrentUserEventTypeCode,
+            Events = a.Events.Select(e => new {
+                e.EventTypeCode,
+                EventAt = TimeZoneDateTimeHelper.Format(e.EventAt, null, "dd/MM/yyyy HH:mm"),
+                e.EventNote,
+                EventByUserName = e.EventByUserName ?? "Hệ thống",
+                e.OldValue,
+                e.NewValue
+            })
+        })));
+
+        // ──── Event Delegation ────
+        document.addEventListener('DOMContentLoaded', function () {
+            // Resolve buttons
+            document.querySelectorAll('.btn-resolve-appeal').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    openResolveModal(this.dataset.caseId);
+                });
+            });
+
+            // History buttons
+            document.querySelectorAll('.btn-view-history').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    openHistoryModal(this.dataset.caseId);
+                });
+            });
+        });
+
+        // ──── Resolve Modal ────
+        function openResolveModal(caseId) {
+            const appeal = appealsData.find(a => a.appealCaseId === caseId);
+            if (!appeal) return;
+
+            document.getElementById('resolveAppealCaseId').value = caseId;
+            document.getElementById('resolveCompTitle').textContent = appeal.competitionTitle;
+            document.getElementById('resolveUserName').textContent = '@@' + appeal.requesterUserName;
+            document.getElementById('resolveReason').textContent = '"' + appeal.appealReason + '"';
+            document.getElementById('resolveCurrentScore').textContent = appeal.officialScoreValue;
+            document.getElementById('resolveJudgeCount').textContent =
+                appeal.totalJudgesResponded + '/' + appeal.totalJudgesRequired;
+
+            // Reset form
+            document.getElementById('resolveAction').value = 'REJECTED';
+            document.getElementById('resolveSummary').value = '';
+            onActionChange();
+
+            new bootstrap.Modal(document.getElementById('resolveModal')).show();
+        }
+
+        function onActionChange() {
+            const action = document.getElementById('resolveAction').value;
+            const helpText = document.getElementById('actionHelpText');
+            const summaryGroup = document.getElementById('summaryGroup');
+            const submitBtn = document.getElementById('resolveSubmitBtn');
+            const summaryInput = document.getElementById('resolveSummary');
+
+            if (action === 'ADJUSTED_SCORE') {
+                helpText.textContent = 'Bạn sẽ được chuyển sang trang chấm điểm lại. Sau khi lưu điểm mới, khiếu nại của bạn sẽ được ghi nhận là Chấp Thuận.';
+                summaryInput.required = false;
+                summaryGroup.style.display = 'none';
+                submitBtn.innerHTML = '<i class="bi bi-arrow-right-circle me-1"></i>Chuyển Sang Chấm Điểm';
+                submitBtn.classList.remove('btn-success');
+                submitBtn.classList.add('btn-primary');
+            } else {
+                helpText.textContent = 'Từ chối khiếu nại và giữ nguyên điểm số hiện tại.';
+                summaryInput.required = true;
+                summaryGroup.style.display = '';
+                submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Xác Nhận & Lưu';
+                submitBtn.classList.remove('btn-primary');
+                submitBtn.classList.add('btn-success');
+            }
+        }
+
+        // ──── History Modal ────
+        function openHistoryModal(caseId) {
+            const appeal = appealsData.find(a => a.appealCaseId === caseId);
+            if (!appeal) return;
+
+            const body = document.getElementById('historyModalBody');
+
+            const statusClass = getStatusBadgeClass(appeal.statusCode);
+            const statusText = getStatusText(appeal.statusCode);
+
+            let html = `
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <div class="detail-box">
+                            <div class="detail-label">Cuộc Thi</div>
+                            <div class="fw-semibold small text-truncate">${escapeHtml(appeal.competitionTitle)}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="detail-box">
+                            <div class="detail-label">Trạng Thái Hiện Tại</div>
+                            <span class="badge rounded-pill px-2 py-1 ${statusClass}" style="font-size: 0.7rem;">
+                                ${statusText}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="detail-box">
+                            <div class="detail-label">Tiến Trình Giám Khảo</div>
+                            <div class="fw-semibold small">${appeal.totalJudgesResponded}/${appeal.totalJudgesRequired} đã xử lý</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Show final score if resolved
+            if (appeal.finalResolvedScore) {
+                html += `
+                    <div class="alert alert-success bg-success bg-opacity-10 border-0 mb-3 py-2">
+                        <small class="fw-semibold">
+                            <i class="bi bi-trophy-fill me-1 text-success"></i>
+                            Điểm cuối cùng sau khiếu nại: <strong class="text-success">${appeal.finalResolvedScore}</strong>
+                        </small>
+                    </div>
+                `;
+            }
+
+            html += `
+                <div class="reason-box mb-4">
+                    <div class="detail-label text-primary">Lý do của ${escapeHtml('@@' + appeal.requesterUserName)}</div>
+                    <p class="mb-0 small text-dark fst-italic">"${escapeHtml(appeal.appealReason)}"</p>
+                </div>
+            `;
+
+            if (appeal.resolutionSummary) {
+                html += `
+                    <div class="alert alert-info bg-info bg-opacity-10 border-0 mb-4">
+                        <div class="detail-label text-info">Tóm Tắt Giải Quyết</div>
+                        <p class="mb-0 small">${escapeHtml(appeal.resolutionSummary)}</p>
+                    </div>
+                `;
+            }
+
+            html += `<h6 class="fw-bold small border-bottom pb-2 mb-3">Tiến Trình Xử Lý Của Bạn</h6>`;
+
+            if (appeal.events && appeal.events.length > 0) {
+                appeal.events.forEach(ev => {
+                    const evBadge = ev.eventTypeCode === 'APPROVED'
+                        ? 'bg-success bg-opacity-10 text-success border border-success border-opacity-25'
+                        : ev.eventTypeCode === 'REJECTED'
+                            ? 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25'
+                            : 'bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25';
+
+                    html += `
+                        <div class="timeline-event mb-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="bg-light rounded p-1">
+                                        <i class="bi bi-person-fill text-secondary"></i>
+                                    </div>
+                                    <div>
+                                        <div class="small fw-bold">${escapeHtml(ev.eventByUserName)}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">${ev.eventAt}</div>
+                                    </div>
+                                </div>
+                                <span class="badge rounded-pill px-2 py-1 ${evBadge}" style="font-size: 0.65rem;">
+                                    ${ev.eventTypeCode === 'APPROVED' ? 'Chấp Thuận' : ev.eventTypeCode === 'REJECTED' ? 'Từ Chối' : ev.eventTypeCode}
+                                </span>
+                            </div>
+                    `;
+
+                    if (ev.eventNote) {
+                        html += `
+                            <div class="bg-light p-2 rounded small mb-2 fst-italic border">
+                                "${escapeHtml(ev.eventNote)}"
+                            </div>
+                        `;
+                    }
+
+                    if (ev.eventTypeCode === 'APPROVED' && ev.newValue && ev.oldValue !== ev.newValue) {
+                        html += `
+                            <div class="score-change-box">
+                                <span class="text-decoration-line-through opacity-75">Tổng điểm cũ: ${ev.oldValue || 'N/A'}</span>
+                                <i class="bi bi-arrow-right text-success"></i>
+                                <span class="text-success fw-bold">Tổng điểm mới: ${ev.newValue}</span>
+                            </div>
+                        `;
+                    } else if (ev.eventTypeCode === 'REJECTED') {
+                        html += `
+                            <div class="score-kept-box">
+                                Giữ nguyên điểm: <strong class="ms-1">${ev.oldValue || 'N/A'}</strong>
+                            </div>
+                        `;
+                    }
+
+                    html += `</div>`;
+                });
+            } else {
+                html += `
+                    <div class="text-center text-muted py-4 bg-light rounded border fst-italic small">
+                        Chưa có lịch sử xử lý.
+                    </div>
+                `;
+            }
+
+            body.innerHTML = html;
+            new bootstrap.Modal(document.getElementById('historyModal')).show();
+        }
+
+        // ──── Helpers ────
+        function getStatusBadgeClass(code) {
+            switch ((code || '').toUpperCase()) {
+                case 'PROCESSING': return 'badge-processing';
+                case 'PROCESSED': return 'badge-processed';
+                case 'REJECTED': return 'badge-rejected';
+                default: return 'badge-unknown';
+            }
+        }
+
+        function getStatusText(code) {
+            switch ((code || '').toUpperCase()) {
+                case 'PROCESSING': return 'Chờ Xử Lý';
+                case 'PROCESSED': return 'Đã Giải Quyết';
+                case 'REJECTED': return 'Từ Chối';
+                default: return code || 'Không rõ';
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+}

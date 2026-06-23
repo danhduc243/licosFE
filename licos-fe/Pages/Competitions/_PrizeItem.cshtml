@@ -1,0 +1,128 @@
+@using licos_fe.Competitions.Models
+@model PrizeDto
+
+<div class="prize-item border rounded-3 mb-2 bg-white overflow-hidden shadow-sm transition-all hover-shadow">
+    <div class="prize-header d-flex justify-content-between align-items-center p-3 cursor-pointer transition-all" 
+         data-bs-toggle="collapse" 
+         data-bs-target="#prize-collapse-@Model.PrizeId" 
+         aria-expanded="false" 
+         aria-controls="prize-collapse-@Model.PrizeId">
+        
+        <div class="d-flex align-items-center gap-3 overflow-hidden">
+            <span class="badge @(Model.RankFrom.HasValue ? "bg-primary" : "bg-info text-dark") flex-shrink-0">
+                @if (Model.RankFrom.HasValue)
+                {
+                    <text>Rank @Model.RankFrom@(Model.RankTo.HasValue && Model.RankTo != Model.RankFrom ? $" - {Model.RankTo}" : string.Empty)</text>
+                }
+                else
+                {
+                    <text>Participant</text>
+                }
+            </span>
+            <div class="fw-bold text-dark text-truncate">@Model.PrizeName</div>
+        </div>
+        
+        <i class="bi bi-chevron-down transition-all dropdown-icon opacity-50"></i>
+    </div>
+
+    <div id="prize-collapse-@Model.PrizeId" class="collapse">
+        <div class="prize-body p-3 pt-0 border-top bg-light-subtle">
+            @if (!string.IsNullOrWhiteSpace(Model.PrizeDescription))
+            {
+                <div class="text-muted small mb-3 p-2 bg-white rounded border border-light">
+                    @Model.PrizeDescription
+                </div>
+            }
+
+            <div class="d-flex flex-column gap-2">
+                @* 1. Monetary Reward *@
+                @if (Model.MonetaryValue.HasValue && Model.MonetaryValue > 0)
+                {
+                    <div class="reward-row d-flex align-items-center gap-2 p-2 bg-white rounded border border-primary-subtle shadow-sm">
+                        <div class="reward-icon bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                            <i class="bi bi-cash-stack"></i>
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <div class="fw-bold small text-primary">Monetary Value</div>
+                            <div class="text-dark fw-semibold">@Model.MonetaryValue.Value.ToString("N0") VND</div>
+                        </div>
+                    </div>
+                }
+
+                @* 2. Certificate Reward *@
+                @if (Model.CertificateTemplateId.HasValue)
+                {
+                    <div class="reward-row d-flex flex-column gap-2 p-2 bg-white rounded border border-info-subtle shadow-sm">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="reward-icon bg-info-subtle text-info-emphasis rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                <i class="bi bi-patch-check-fill"></i>
+                            </div>
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="fw-bold small text-info-emphasis">Certificate</div>
+                                <div class="text-dark small">Official Recognition E-Certificate</div>
+                            </div>
+                        </div>
+                        
+                    </div>
+                }
+
+                @* 3. Physical Rewards (PrizeReward) *@
+                @if (Model.Rewards != null && Model.Rewards.Any())
+                {
+                    @foreach (var reward in Model.Rewards)
+                    {
+                        <div class="reward-row d-flex align-items-center gap-3 p-2 bg-white rounded border border-light shadow-sm">
+                            @if (!string.IsNullOrEmpty(reward.ImageUrl))
+                            {
+                                <img src="@reward.ImageUrl" class="rounded" style="width: 48px; height: 48px; object-fit: cover;" alt="@reward.RewardName" />
+                            }
+                            else
+                            {
+                                <div class="rounded bg-light d-flex align-items-center justify-content-center border" style="width: 48px; height: 48px;">
+                                    <i class="bi bi-box-seam text-secondary fs-4"></i>
+                                </div>
+                            }
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="fw-bold small text-dark text-truncate">@reward.RewardName</div>
+                                @if (!string.IsNullOrEmpty(reward.Description))
+                                {
+                                    <div class="text-muted text-truncate" style="font-size: 0.75rem;">@reward.Description</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .prize-item .prize-header[aria-expanded="true"] {
+        background-color: rgba(var(--bs-primary-rgb), 0.05);
+    }
+    
+    .prize-item .prize-header[aria-expanded="true"] .dropdown-icon {
+        transform: rotate(180deg);
+        opacity: 1;
+        color: var(--bs-primary);
+    }
+
+    .transition-all {
+        transition: all 0.2s ease-in-out;
+    }
+
+    .hover-shadow:hover {
+        box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.1) !important;
+        transform: translateY(-2px);
+    }
+
+    .hover-zoom:hover {
+        transform: scale(1.05);
+        transition: transform 0.3s ease;
+    }
+
+    .cursor-pointer {
+        cursor: pointer;
+    }
+</style>

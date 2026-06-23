@@ -1,0 +1,353 @@
+@page
+@model licos_fe.Pages.Admin.InsertUsersModel
+@{
+    ViewData["Title"] = "Quản Lý Quyền Truy Cập Người Dùng";
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Quản Lý Quyền Truy Cập Người Dùng</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body { background-color: #f8f9fa; }
+
+        .card {
+            border: 1px solid rgba(0,0,0,0.05);
+            border-radius: 0.75rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.08) !important;
+        }
+
+        .card-header {
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            border-top-left-radius: 0.75rem !important;
+            border-top-right-radius: 0.75rem !important;
+            padding: 1.25rem 1.5rem;
+            background: #fff;
+        }
+
+        .card-body { padding: 1.5rem; }
+
+        .form-control, .form-select {
+            border-radius: 0.5rem;
+            padding: 0.6rem 1rem;
+        }
+
+        .btn {
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .table > :not(caption) > * > * {
+            padding: 1rem 0.75rem;
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .page-title {
+            font-weight: 700;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container py-4">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+        <h2 class="mb-0 page-title">Quản Lý Người Dùng</h2>
+    </div>
+
+    <!-- Alerts -->
+    @if (!string.IsNullOrWhiteSpace(Model.Message))
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm">
+            @Model.Message
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm">
+            @Model.Error
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Forms -->
+    <div class="row mb-4 g-3">
+
+        <!-- Whitelist -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">Danh Sách Email Trắng (Whitelist)</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-page-handler="Whitelist">
+                        <div class="mb-3">
+                            <label asp-for="EmailsRaw" class="form-label text-muted"></label>
+                            <textarea asp-for="EmailsRaw" class="form-control" rows="4"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            Thêm Vào Whitelist
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Import -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">Nhập Danh Sách Từ CSV / Excel</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data" asp-page-handler="Import">
+                        <div class="mb-3">
+                            <input class="form-control" type="file" name="File" accept=".csv,.xlsx" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-muted">Quyền Mặc Định</label>
+                            <select class="form-select" name="DefaultRole">
+                                <option value="Member">Thành viên (Member)</option>
+                                <option value="Organizer">Ban tổ chức (Organizer)</option>
+                                <option value="Mentor">Cố vấn (Mentor)</option>
+                                <option value="Admin">Quản trị viên (Admin)</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100">
+                            Nhập File
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Pending -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 text-primary">Yêu Cầu Truy Cập Đang Chờ</h5>
+
+            <form method="post" asp-page-handler="Refresh">
+                <button class="btn btn-sm btn-outline-primary">Làm Mới</button>
+            </form>
+        </div>
+
+        <div class="card-body p-0">
+            @if (Model.PendingUsers?.Count > 0)
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Email</th>
+                            <th>Họ Tên</th>
+                            <th>Ngày Tạo</th>
+                            <th class="text-end">Thao Tác</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var u in Model.PendingUsers)
+                        {
+                            <tr>
+                                <td>@u.Email</td>
+                                <td>@u.FullName</td>
+                                <td>@u.CreatedAt</td>
+                                <td class="text-end">
+                                    <div class="d-flex gap-2 justify-content-end">
+                                        <form method="post" asp-page-handler="Approve">
+                                            <input type="hidden" name="UserId" value="@u.UserId"/>
+                                            <button class="btn btn-sm btn-success">Duyệt</button>
+                                        </form>
+
+                                        <form method="post" asp-page-handler="Reject">
+                                            <input type="hidden" name="UserId" value="@u.UserId"/>
+                                            <button class="btn btn-sm btn-danger">Từ Chối</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                @if (Model.PendingTotalPages > 1)
+                {
+                    <div class="card-footer bg-white border-top-0 pt-4 pb-3">
+                        <nav aria-label="Pending list pagination">
+                            <ul class="pagination justify-content-center mb-0">
+                                <li class="page-item @(Model.PendingPage <= 1 ? "disabled" : "")">
+                                    <a class="page-link" href="?PendingPage=@(Model.PendingPage - 1)">« Trước</a>
+                                </li>
+
+                                @for (int i = 1; i <= Model.PendingTotalPages; i++)
+                                {
+                                    <li class="page-item @(i == Model.PendingPage ? "active" : "")">
+                                        <a class="page-link" href="?PendingPage=@i">@i</a>
+                                    </li>
+                                }
+
+                                <li class="page-item @(Model.PendingPage >= Model.PendingTotalPages ? "disabled" : "")">
+                                    <a class="page-link" href="?PendingPage=@(Model.PendingPage + 1)">Sau »</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="p-4 text-muted">
+                    Không có yêu cầu nào đang chờ.
+                </div>
+            }
+        </div>
+    </div>
+
+      <!-- Approval History Section -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Lịch Sử Phê Duyệt</h5>
+                <a href="?" class="btn btn-outline-secondary btn-sm">Đặt Lại Bộ Lọc</a>
+            </div>
+            
+            <!-- Filters Section -->
+            <div class="card-body border-bottom bg-light py-3">
+                <form method="get" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small mb-1">Tìm Email</label>
+                        <input type="text" class="form-control" name="HistorySearchEmail"
+                               value="@Model.HistorySearchEmail" placeholder="user@example.com">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small mb-1">Ngày Duyệt (Từ)</label>
+                        <input type="date" class="form-control" name="HistoryDateFrom"
+                               value="@Model.HistoryDateFrom">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small mb-1">Ngày Duyệt (Đến)</label>
+                        <input type="date" class="form-control" name="HistoryDateTo"
+                               value="@Model.HistoryDateTo">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small mb-1">Trạng Thái</label>
+                        <select class="form-select" name="HistoryStatus">
+                            <option value="">Tất cả</option>
+                            <option value="APPROVED" selected="@(Model.HistoryStatus == "APPROVED" ? "selected" : null)">Đã Duyệt</option>
+                            <option value="REJECTED" selected="@(Model.HistoryStatus == "REJECTED" ? "selected" : null)">Từ Chối</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-primary w-100">Lọc</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card-body p-0">
+                @if (Model.ApprovalHistoryItems?.Count > 0)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Email</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Ngày Duyệt</th>
+                                    <th>Ngày Tạo</th>
+                                    <th class="pe-3">Người Duyệt (Admin)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.ApprovalHistoryItems)
+                                {
+                                    <tr>
+                                        <td class="ps-3 fw-medium">@item.UserEmail</td>
+                                        <td>
+                                            @if (item.Action == "APPROVED")
+                                            {
+                                                <span class="badge bg-success">Đã Duyệt</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Từ Chối</span>
+                                            }
+                                        </td>
+                                        <td>@item.ActionAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                        <td class="text-muted small">@item.UserCreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                        <td class="pe-3">@item.ActionByAdminEmail</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    @if (Model.HistoryTotalPages > 1)
+                    {
+                        <div class="card-footer bg-white border-top-0 pt-4 pb-3">
+                            <nav aria-label="History list pagination">
+                                <ul class="pagination justify-content-center mb-0">
+                                    @{
+                                        var baseQs = $"HistorySearchEmail={Uri.EscapeDataString(Model.HistorySearchEmail ?? "")}&HistoryDateFrom={Uri.EscapeDataString(Model.HistoryDateFrom ?? "")}&HistoryDateTo={Uri.EscapeDataString(Model.HistoryDateTo ?? "")}&HistoryStatus={Uri.EscapeDataString(Model.HistoryStatus ?? "")}";
+                                    }
+
+                                    <li class="page-item @(Model.HistoryPage <= 1 ? "disabled" : "")">
+                                        <a class="page-link" href="?HistoryPage=@(Model.HistoryPage - 1)&@baseQs">« Trước</a>
+                                    </li>
+
+                                    @for (int i = 1; i <= Model.HistoryTotalPages; i++)
+                                    {
+                                        <li class="page-item @(i == Model.HistoryPage ? "active" : "")">
+                                            <a class="page-link" href="?HistoryPage=@i&@baseQs">@i</a>
+                                        </li>
+                                    }
+
+                                    <li class="page-item @(Model.HistoryPage >= Model.HistoryTotalPages ? "disabled" : "")">
+                                        <a class="page-link" href="?HistoryPage=@(Model.HistoryPage + 1)&@baseQs">Sau »</a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="p-4 text-muted">
+                        Không tìm thấy lịch sử phê duyệt nào.
+                    </div>
+                }
+            </div>
+        </div>
+
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

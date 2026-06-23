@@ -1,0 +1,919 @@
+    @page
+@model licos_fe.Pages.Organizer.Awards.AwardsManagementModel
+
+@{
+    ViewData["Title"] = "Quản Lý Trao Giải";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+}
+
+@section Styles {
+    <link href="https://unpkg.com/lucide-static@latest/font/lucide.css" rel="stylesheet">
+    <style>
+        .animation-fadeIn {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        @@keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .aw-page { font-family: 'Inter', 'Segoe UI', sans-serif; min-height: 100%; padding-bottom: 3rem; }
+
+        .aw-header {
+            background: linear-gradient(135deg, #312e81 0%, #4338ca 60%, #6366f1 100%);
+            border-radius: 16px;
+            padding: 2rem 2.5rem;
+            margin-bottom: 2rem;
+            color: #fff;
+        }
+        .aw-header h1 { font-size: 28px; font-weight: 700; margin-bottom: 0.3rem; }
+        .aw-header p { font-size: 14px; color: rgba(255,255,255,0.65); margin: 0; }
+
+        .aw-card {
+            background: #fff;
+            border: 1px solid rgba(0,0,0,0.08);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: box-shadow 0.2s, transform 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+        .aw-card:hover { box-shadow: 0 8px 30px rgba(0,0,0,0.08); transform: translateY(-2px); }
+
+        .aw-card-body { padding: 1.5rem; flex-grow: 1; }
+        .aw-card-footer {
+            padding: 1rem 1.5rem;
+            background: #f8fafc;
+            border-top: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .aw-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+        .aw-badge-awarded { background: #dcfce7; color: #166534; }
+        .aw-badge-pending { background: #fef3c7; color: #92400e; }
+        .aw-badge-team { background: #dbeafe; color: #1e40af; }
+        .aw-badge-individual { background: #d1fae5; color: #065f46; }
+
+        .aw-participant {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            background: #f8fafc;
+            padding: 8px 12px;
+            border-radius: 8px;
+            color: #334155;
+        }
+
+        .aw-btn-award {
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.15s;
+        }
+        .aw-btn-award.active {
+            background: linear-gradient(135deg, #4338ca, #6366f1);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+        }
+        .aw-btn-award.active:hover { filter: brightness(1.05); }
+        .aw-btn-award.disabled {
+            background: #e2e8f0;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Modal styles */
+        .aw-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1050;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .aw-modal-overlay.open { display: flex; }
+        .aw-modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+        }
+        .aw-modal-content {
+            position: relative;
+            z-index: 10;
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 680px;
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .aw-modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+        }
+        .aw-modal-header h2 { font-size: 18px; font-weight: 700; color: #1e293b; margin: 0; }
+        .aw-modal-body { padding: 1.5rem; overflow-y: auto; flex-grow: 1; }
+        .aw-modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .aw-upload-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .aw-upload-zone:hover { background: #f8fafc; border-color: #6366f1; }
+
+        .aw-img-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 12px;
+            margin-top: 1rem;
+        }
+        .aw-img-item {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 1;
+            border: 1px solid #e2e8f0;
+        }
+        .aw-img-item img { width: 100%; height: 100%; object-fit: cover; }
+        .aw-img-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: rgba(239,68,68,0.9);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .aw-img-item:hover .aw-img-remove { opacity: 1; }
+
+        .aw-awardee-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid #fde68a;
+            background: linear-gradient(135deg, #fffbeb, #fef3c7);
+            margin-bottom: 8px;
+        }
+        .aw-awardee-rank {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 14px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .aw-user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+        }
+        .aw-user-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #c7d2fe;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #4338ca;
+            font-size: 20px;
+        }
+
+        .aw-empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #94a3b8;
+        }
+        .aw-empty-state i { font-size: 48px; margin-bottom: 1rem; display: block; color: #cbd5e1; }
+
+        .aw-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1100;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+            animation: fadeIn 0.3s ease-out;
+        }
+        .aw-toast-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .aw-toast-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        .aw-spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @@keyframes spin { to { transform: rotate(360deg); } }
+
+        .aw-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+            gap: 1.5rem;
+        }
+        @@media (max-width: 480px) {
+            .aw-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Pagination Styles */
+        .aw-pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2rem;
+        }
+        .aw-pagination-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #475569;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .aw-pagination-btn:hover:not(:disabled) {
+            border-color: #6366f1;
+            color: #6366f1;
+            background: #e0e7ff;
+        }
+        .aw-pagination-btn.active {
+            background: #6366f1;
+            color: #fff;
+            border-color: #6366f1;
+        }
+        .aw-pagination-btn:disabled {
+            background: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+            border-color: #e2e8f0;
+        }
+
+        /* Filter Styles */
+        .aw-filters-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            align-items: center;
+            justify-content: space-between;
+            background: #fff;
+            padding: 1rem 1.5rem;
+            border-radius: 16px;
+            border: 1px solid rgba(0,0,0,0.08);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        .aw-search-box {
+            position: relative;
+            flex: 1;
+            min-width: 280px;
+        }
+        .aw-search-box i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 18px;
+        }
+        .aw-search-box input {
+            width: 100%;
+            padding: 12px 16px 12px 42px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .aw-search-box input:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+        .aw-filter-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .aw-filter-btn {
+            padding: 10px 16px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .aw-filter-btn:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+        .aw-filter-btn.active {
+            background: #6366f1;
+            color: #fff;
+            border-color: #6366f1;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.2);
+        }
+    </style>
+}
+
+<!-- Toast -->
+<div id="aw-toast" class="aw-toast"></div>
+
+<div class="aw-page">
+    <!-- Header -->
+    <div class="aw-header">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:4px;">
+            <i class="icon-trophy" style="font-size:32px;"></i>
+            <h1>Quản Lý Trao Giải</h1>
+        </div>
+        <p>Theo dõi và quản lý phần thưởng cho các cuộc thi đang ở trạng thái trao giải</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="aw-filters-container">
+        <div class="aw-search-box">
+            <i class="icon-search"></i>
+            <input type="text" id="search-input" placeholder="Tìm kiếm theo mã (Code) hoặc tên cuộc thi..." oninput="handleFilter()">
+        </div>
+        <div class="aw-filter-group">
+            <button class="aw-filter-btn active" data-status="ALL" onclick="setFilterStatus('ALL')">Tất cả</button>
+            <button class="aw-filter-btn" data-status="AWARDING" onclick="setFilterStatus('AWARDING')">Đang trao giải</button>
+            <button class="aw-filter-btn" data-status="AWARDED" onclick="setFilterStatus('AWARDED')">Đã trao giải</button>
+        </div>
+    </div>
+
+    <!-- Competition Grid -->
+    <div id="competitions-grid" class="aw-grid">
+        <!-- Rendered by JS -->
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination-controls" class="aw-pagination" style="display:none;">
+        <!-- Rendered by JS -->
+    </div>
+
+    <!-- Empty state (shown when no AWARDING competitions) -->
+    <div id="empty-state" class="aw-empty-state" style="display:none;">
+        <i class="icon-inbox"></i>
+        <h3 style="color:#64748b; font-size:18px; font-weight:600;">Không có cuộc thi nào cần trao giải</h3>
+        <p>Các cuộc thi ở trạng thái "Trao Giải" sẽ hiển thị tại đây.</p>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="award-modal" class="aw-modal-overlay">
+    <div class="aw-modal-backdrop" onclick="closeModal()"></div>
+    <div class="aw-modal-content animation-fadeIn">
+        <div class="aw-modal-header">
+            <h2>Trao giải: <span id="modal-comp-name" style="color:#6366f1;"></span></h2>
+            <button onclick="closeModal()" style="background:none; border:none; cursor:pointer; padding:6px; border-radius:8px; color:#64748b;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'">
+                <i class="icon-x" style="font-size:20px;"></i>
+            </button>
+        </div>
+
+        <div class="aw-modal-body custom-scrollbar">
+            <!-- Người trao giải -->
+            <div class="aw-user-info">
+                <div class="aw-user-avatar">
+                    <i class="icon-user"></i>
+                </div>
+                <div>
+                    <div style="font-size:12px; color:rgba(67,56,202,0.6); font-weight:500;">Người trao giải</div>
+                    <div id="current-user-name" style="font-size:16px; font-weight:700; color:#312e81;"></div>
+                </div>
+            </div>
+
+            <!-- Danh sách đạt giải -->
+            <div style="margin-bottom:1.5rem;">
+                <h3 id="awardees-title" style="font-size:16px; font-weight:700; color:#1e293b; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+                    <i class="icon-trophy" style="color:#f59e0b;"></i>
+                    Danh sách đạt giải
+                </h3>
+                <div id="awardees-list">
+                    <!-- Rendered by JS -->
+                </div>
+                <div id="awardees-loading" style="text-align:center; padding:1rem; color:#94a3b8; display:none;">
+                    Đang tải danh sách...
+                </div>
+            </div>
+
+        <div class="aw-modal-footer">
+        
+            <button id="btn-confirm" onclick="navigateToAwardCeremony()"
+                    style="padding:10px 28px; border-radius:12px; font-weight:700; border:none; cursor:pointer; font-size:14px; display:flex; align-items:center; gap:8px; background:linear-gradient(135deg, #4338ca, #6366f1); color:#fff; box-shadow:0 4px 14px rgba(99,102,241,0.3);">
+                <i class="icon-check-circle"></i>
+                Xác nhận trao giải
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Data from server
+        const competitions = @Html.Raw(Model.CompetitionsJson);
+        const currentUser = @Html.Raw(Model.CurrentUserJson);
+        const ACCESS_TOKEN = '@Html.Raw(Model.AccessToken)';
+
+        // State
+        let selectedCompId = null;
+        let uploadedImages = []; // { file, url (blob), id }
+        let uploadedMediaIds = []; // GUIDs returned from server after upload
+        let awCurrentPage = 1;
+        const pageSize = 8; // Tăng lên 8 để grid 4 cột không bị lẻ ở dòng 2
+
+        let currentSearch = '';
+        let currentFilterStatus = 'ALL';
+        let filteredCompetitions = [];
+
+        // ═══════════════════════════════════════
+        // INIT
+        // ═══════════════════════════════════════
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('current-user-name').innerText = currentUser.fullName || currentUser.FullName || 'Organizer';
+            handleFilter();
+        });
+
+        // ═══════════════════════════════════════
+        // FILTER & SEARCH
+        // ═══════════════════════════════════════
+        window.handleFilter = function() {
+            const searchInput = document.getElementById('search-input');
+            if (searchInput) {
+                currentSearch = searchInput.value.toLowerCase().trim();
+            }
+
+            filteredCompetitions = competitions.filter(comp => {
+                const title = (comp.title || comp.Title || '').toLowerCase();
+                const code = (comp.competitionCode || comp.CompetitionCode || '').toLowerCase();
+                const statusCode = comp.statusCode || comp.StatusCode || '';
+                const isAwarded = statusCode === 'AWARDED' || !!comp.isAwarded;
+                const currentCompStatus = isAwarded ? 'AWARDED' : 'AWARDING';
+
+                const matchSearch = title.includes(currentSearch) || code.includes(currentSearch);
+                const matchStatus = currentFilterStatus === 'ALL' || currentCompStatus === currentFilterStatus;
+
+                return matchSearch && matchStatus;
+            });
+
+            awCurrentPage = 1;
+            renderCompetitions();
+        };
+
+        window.setFilterStatus = function(status) {
+            currentFilterStatus = status;
+            document.querySelectorAll('.aw-filter-btn').forEach(btn => {
+                if (btn.dataset.status === status) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            handleFilter();
+        };
+
+        // ═══════════════════════════════════════
+        // RENDER COMPETITION CARDS
+        // ═══════════════════════════════════════
+        function renderCompetitions() {
+            const grid = document.getElementById('competitions-grid');
+            const empty = document.getElementById('empty-state');
+            const pagination = document.getElementById('pagination-controls');
+
+            if (!filteredCompetitions || filteredCompetitions.length === 0) {
+                grid.style.display = 'none';
+                pagination.style.display = 'none';
+                empty.style.display = 'block';
+                // Show hint if there are some filters active
+                if (competitions.length > 0 && filteredCompetitions.length === 0) {
+                    empty.querySelector('h3').innerText = 'Không tìm thấy cuộc thi nào phù hợp';
+                    empty.querySelector('p').innerText = 'Hãy thử thay đổi từ khóa tìm kiếm hoặc bộ lọc.';
+                } else {
+                    empty.querySelector('h3').innerText = 'Không có cuộc thi nào cần trao giải';
+                    empty.querySelector('p').innerText = 'Các cuộc thi ở trạng thái "Trao Giải" sẽ hiển thị tại đây.';
+                }
+                return;
+            }
+
+            grid.style.display = 'grid';
+            empty.style.display = 'none';
+
+            const startIndex = (awCurrentPage - 1) * pageSize;
+            const endIndex = startIndex + pageSize;
+            const paginatedComps = filteredCompetitions.slice(startIndex, endIndex);
+
+            grid.innerHTML = paginatedComps.map(comp => {
+                const compId = comp.competitionId || comp.CompetitionId;
+                const title = comp.title || comp.Title;
+                const mode = comp.participationModeCode || comp.ParticipationModeCode || 'INDIVIDUAL';
+                const isTeam = mode === 'TEAM';
+                const statusCode = comp.statusCode || comp.StatusCode || '';
+                const isAwarded = statusCode === 'AWARDED' || !!comp.isAwarded;
+
+                return `
+                    <div class="aw-card">
+                        <div class="aw-card-body">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                                <h3 style="font-size:17px; font-weight:700; color:#1e293b; line-height:1.4; margin:0; flex:1; margin-right:12px;">${title}</h3>
+                                <span class="aw-badge ${isTeam ? 'aw-badge-team' : 'aw-badge-individual'}">
+                                    <i class="icon-${isTeam ? 'users' : 'user'}" style="font-size:12px;"></i>
+                                    ${isTeam ? 'Đội nhóm' : 'Cá nhân'}
+                                </span>
+                            </div>
+                            <div style="font-size:13px; color:#64748b; margin-bottom:4px;">
+                                <i class="icon-calendar" style="font-size:14px;"></i>
+                                Trạng thái: <span style="font-weight:600; color:${isAwarded ? '#10b981' : '#d97706'};">${isAwarded ? 'Đã Trao Giải' : 'Đang trao giải'}</span>
+                            </div>
+                        </div>
+                        <div class="aw-card-footer">
+                            <button class="aw-btn-award ${isAwarded ? 'disabled' : 'active'}" onclick="openModal('${compId}', '${mode}')" ${isAwarded ? 'style="background:#dcfce7; color:#166534; cursor:pointer;"' : ''}>
+                                <i class="icon-${isAwarded ? 'check-circle' : 'award'}" style="font-size:18px;"></i>
+                                ${isAwarded ? 'Trao Giải Thành Công' : 'Tiến hành Trao giải'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            renderPagination();
+        }
+
+        // ═══════════════════════════════════════
+        // RENDER PAGINATION
+        // ═══════════════════════════════════════
+        function renderPagination() {
+            const pagination = document.getElementById('pagination-controls');
+            const totalPages = Math.ceil(filteredCompetitions.length / pageSize);
+
+            if (totalPages <= 1) {
+                pagination.style.display = 'none';
+                return;
+            }
+
+            pagination.style.display = 'flex';
+            let html = '';
+
+            html += `<button class="aw-pagination-btn" ${awCurrentPage === 1 ? 'disabled' : ''} onclick="changePage(${awCurrentPage - 1})">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+                     </button>`;
+
+            for (let i = 1; i <= totalPages; i++) {
+                html += `<button class="aw-pagination-btn ${i === awCurrentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+            }
+
+            html += `<button class="aw-pagination-btn" ${awCurrentPage === totalPages ? 'disabled' : ''} onclick="changePage(${awCurrentPage + 1})">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right"><path d="m9 18 6-6-6-6"/></svg>
+                     </button>`;
+
+            pagination.innerHTML = html;
+        }
+
+        window.changePage = function(page) {
+            const totalPages = Math.ceil(filteredCompetitions.length / pageSize);
+            if (page >= 1 && page <= totalPages) {
+                awCurrentPage = page;
+                renderCompetitions();
+                // Optional: Scroll to top of grid
+                // document.getElementById('competitions-grid').scrollIntoView({ behavior: 'smooth' });
+            }
+        };
+
+        // ═══════════════════════════════════════
+        // API HELPER
+        // ═══════════════════════════════════════
+        async function apiFetch(url, options = {}) {
+            const headers = options.headers || {};
+            if (ACCESS_TOKEN) {
+                headers['Authorization'] = `Bearer ${ACCESS_TOKEN}`;
+            }
+            options.headers = headers;
+
+            const backendBaseUrl = window.LicosConfig?.backendBaseUrl?.replace(/\/$/, "") || "";
+            const fullUrl = url.startsWith('http') ? url : `${backendBaseUrl}${url}`;
+
+            const res = await fetch(fullUrl, options);
+            return res;
+        }
+
+        // ═══════════════════════════════════════
+        // OPEN MODAL
+        // ═══════════════════════════════════════
+        window.openModal = async function(compId, mode) {
+            selectedCompId = compId;
+
+            // Set competition name in modal
+            const comp = competitions.find(c => (c.competitionId || c.CompetitionId) === compId);
+            document.getElementById('modal-comp-name').innerText = comp?.title || comp?.Title || '';
+
+            // Show modal
+            document.getElementById('award-modal').classList.add('open');
+
+            // Load awardees from API
+            const awardeesDiv = document.getElementById('awardees-list');
+            const loadingDiv = document.getElementById('awardees-loading');
+            awardeesDiv.innerHTML = '';
+            loadingDiv.style.display = 'block';
+
+            try {
+                const res = await apiFetch(`/api/Prize/awards/${compId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const awards = data.data || data.Data || [];
+
+                    if (awards.length === 0) {
+                        awardeesDiv.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:13px;">Chưa có danh sách đạt giải. Hệ thống sẽ tự động tạo khi cuộc thi được hoàn tất.</div>';
+                    } else {
+                        // Check if already confirmed
+                        const alreadyConfirmed = awards.some(a => a.isAwarded || a.IsAwarded);
+
+                        // Group by prize
+                        const grouped = {};
+                        awards.forEach(a => {
+                            const key = a.prizeId || a.PrizeId;
+                            if (!grouped[key]) {
+                                grouped[key] = {
+                                    prizeName: a.prizeName || a.PrizeName,
+                                    rankFrom: a.rankFrom ?? a.RankFrom,
+                                    rankTo: a.rankTo ?? a.RankTo,
+                                    recipients: []
+                                };
+                            }
+                            grouped[key].recipients.push(a);
+                        });
+
+                        // Sort by rank
+                        const sortedPrizes = Object.values(grouped).sort((a, b) => (a.rankFrom ?? 999) - (b.rankFrom ?? 999));
+
+                        const titleEl = document.getElementById('awardees-title');
+                        const isAllParticipants = sortedPrizes.some(p => p.rankFrom == null);
+                        if (titleEl) {
+                            if (isAllParticipants) {
+                                titleEl.innerHTML = '<i class="icon-award" style="color:#10b981;"></i> Tất cả thành viên tham gia đều có giải';
+                                awardeesDiv.innerHTML = sortedPrizes.map(prize => {
+                                    const recipientsHtml = prize.recipients.map(r => {
+                                        const name = r.teamName || r.TeamName || r.userName || r.UserName || 'Không xác định';
+                                        const isTeam = !!(r.teamId || r.TeamId);
+                                        return `
+                                            <div class="aw-awardee-item">
+                                                <div>
+                                                    <div style="font-weight:700; color:#1e293b; font-size:15px;">
+                                                        <i class="icon-${isTeam ? 'users' : 'user'}" style="font-size:14px; color:${isTeam ? '#3b82f6' : '#10b981'};"></i>
+                                                        ${name}
+                                                    </div>
+                                                </div>
+                                                <div class="aw-awardee-rank">
+                                                    ${prize.prizeName}
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('');
+                                    return recipientsHtml;
+                                }).join('');
+                            } else {
+                                titleEl.innerHTML = '<i class="icon-trophy" style="color:#f59e0b;"></i> Danh sách thành viên tham gia';
+                                
+                                awardeesDiv.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:13px;">Đang tải danh sách thành viên tham gia...</div>';
+                                try {
+                                    const participantRes = await apiFetch(`/api/Prize/participants/${compId}`);
+                                    if (participantRes.ok) {
+                                        const participantData = await participantRes.json();
+                                        const participants = participantData.data || participantData.Data || [];
+                                        if (participants.length > 0) {
+                                            awardeesDiv.innerHTML = participants.map(p => {
+                                                const name = p.teamName || p.TeamName || p.userName || p.UserName || 'Không xác định';
+                                                const isTeam = !!(p.teamId || p.TeamId);
+                                                return `
+                                                    <div class="aw-awardee-item" style="border: 1px solid #e2e8f0; background: #f8fafc;">
+                                                        <div>
+                                                            <div style="font-weight:700; color:#1e293b; font-size:15px;">
+                                                                <i class="icon-${isTeam ? 'users' : 'user'}" style="font-size:14px; color:${isTeam ? '#3b82f6' : '#10b981'};"></i>
+                                                                ${name}
+                                                            </div>
+                                                        </div>
+                                                        <div class="aw-awardee-rank" style="background: #94a3b8; color: #fff;">
+                                                            Đã nộp bài
+                                                        </div>
+                                                    </div>
+                                                `;
+                                            }).join('');
+                                        } else {
+                                            awardeesDiv.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:13px;">Không có thành viên nào đã nộp bài.</div>';
+                                        }
+                                    } else {
+                                        awardeesDiv.innerHTML = '<div style="color:#ef4444; text-align:center; padding:1rem;">Lỗi khi tải danh sách thành viên tham gia.</div>';
+                                    }
+                                } catch (err) {
+                                    console.error(err);
+                                    awardeesDiv.innerHTML = '<div style="color:#ef4444; text-align:center; padding:1rem;">Lỗi kết nối khi tải danh sách.</div>';
+                                }
+                            }
+                        }
+
+                        // If already confirmed, disable upload and show message
+                        if (alreadyConfirmed) {
+                            const currentComp = competitions.find(c => (c.competitionId || c.CompetitionId) === compId);
+                            if (currentComp && !currentComp.isAwarded) {
+                                currentComp.isAwarded = true;
+                                handleFilter();
+                            }
+
+                            const uploadZone = document.querySelector('.aw-upload-zone');
+                            if (uploadZone) uploadZone.style.display = 'none';
+
+                            const btnConfirm = document.getElementById('btn-confirm');
+                            btnConfirm.innerHTML = '<i class="icon-eye"></i> Xem lại lịch sử giải đã trao';
+                            btnConfirm.style.background = 'linear-gradient(135deg, #10b981, #34d399)';
+                            btnConfirm.style.boxShadow = '0 4px 14px rgba(16, 185, 129, 0.3)';
+                            btnConfirm.style.display = 'flex';
+
+                            const existingNote = document.getElementById('confirmed-note');
+                            if (existingNote) existingNote.remove();
+
+                            if (alreadyConfirmed) {
+                                const note = document.createElement('div');
+                                note.id = 'confirmed-note';
+                                note.style.cssText = 'background:#dcfce7; border:1px solid #86efac; border-radius:12px; padding:16px; text-align:center; color:#166534; font-weight:600; margin-top:1rem;';
+                                note.innerHTML = '<i class="icon-check-circle" style="margin-right:6px;"></i> Cuộc thi này đã được xác nhận trao giải.';
+                                awardeesDiv.after(note);
+                            }
+                        }
+                    }
+                } else {
+                    awardeesDiv.innerHTML = '<div style="color:#ef4444; text-align:center; padding:1rem;">Lỗi khi tải danh sách đạt giải.</div>';
+                }
+            } catch (err) {
+                console.error(err);
+                awardeesDiv.innerHTML = '<div style="color:#ef4444; text-align:center; padding:1rem;">Lỗi kết nối.</div>';
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        };
+
+        // ═══════════════════════════════════════
+        // CLOSE MODAL
+        // ═══════════════════════════════════════
+        window.closeModal = function() {
+            document.getElementById('award-modal').classList.remove('open');
+            selectedCompId = null;
+
+            // Reset hidden elements
+            document.querySelector('.aw-modal-footer').style.display = '';
+            const btnConfirm = document.getElementById('btn-confirm');
+            btnConfirm.style.display = 'flex';
+            btnConfirm.innerHTML = '<i class="icon-check-circle"></i> Xác nhận trao giải';
+            btnConfirm.style.background = 'linear-gradient(135deg, #4338ca, #6366f1)';
+            btnConfirm.style.boxShadow = '0 4px 14px rgba(99,102,241,0.3)';
+
+            // Remove "already confirmed" note if any
+            const existingNote = document.getElementById('confirmed-note');
+            if (existingNote) {
+                existingNote.remove();
+            }
+        };
+
+        // ═══════════════════════════════════════
+        // NAVIGATE TO AWARD CEREMONY
+        // ═══════════════════════════════════════
+        window.navigateToAwardCeremony = function() {
+            if (!selectedCompId) return;
+            window.location.href = `/Organizer/Awards/AwardCeremony?competitionId=${selectedCompId}`;
+        };
+
+        // ═══════════════════════════════════════
+        // CONFIRM AWARD (legacy - kept for reference)
+        // ═══════════════════════════════════════
+        window.handleConfirmAward = async function() {
+            if (!selectedCompId) return;
+
+            const btnConfirm = document.getElementById('btn-confirm');
+            const originalHtml = btnConfirm.innerHTML;
+            btnConfirm.disabled = true;
+            btnConfirm.innerHTML = '<div class="aw-spinner"></div> Đang xử lý...';
+
+            try {
+                // Confirm award (no media required)
+                const confirmRes = await apiFetch('/api/Prize/awards/confirm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        competitionId: selectedCompId
+                    })
+                });
+
+                const confirmData = await confirmRes.json();
+
+                if (!confirmRes.ok || !confirmData.success) {
+                    throw new Error(confirmData.message || confirmData.Message || 'Xác nhận trao giải thất bại.');
+                }
+
+                // Success
+                const currentComp = competitions.find(c => (c.competitionId || c.CompetitionId) === selectedCompId);
+                if (currentComp) {
+                    currentComp.isAwarded = true;
+                    handleFilter();
+                }
+
+                closeModal();
+                showToast('Đã ghi nhận trao giải thành công!', 'success');
+
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || 'Có lỗi xảy ra.', 'error');
+            } finally {
+                btnConfirm.innerHTML = originalHtml;
+                btnConfirm.disabled = false;
+            }
+        };
+
+        // ═══════════════════════════════════════
+        // TOAST
+        // ═══════════════════════════════════════
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('aw-toast');
+            toast.className = `aw-toast aw-toast-${type}`;
+            toast.innerHTML = `<i class="icon-${type === 'success' ? 'check-circle' : 'alert-circle'}"></i> ${message}`;
+            toast.style.display = 'flex';
+            setTimeout(() => { toast.style.display = 'none'; }, 4000);
+        }
+    </script>
+}

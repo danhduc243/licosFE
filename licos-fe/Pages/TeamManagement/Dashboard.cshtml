@@ -1,0 +1,748 @@
+@page "{id:guid}"
+@model licos_fe.Pages.TeamManagement.DashboardModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    ViewData["Title"] = "Team Dashboard - LabCompete";
+}
+
+<div class="font-display">
+
+
+    @if (Model.TeamData == null)
+    {
+        <div class="alert alert-warning">Không thể tải dữ liệu đội.</div>
+    }
+    else
+    {
+        var isLeader = Model.TeamData.Members.FirstOrDefault(m => m.UserId == Model.CurrentUserId)?.IsLeader ?? false;
+        var isMember = Model.TeamData.Members.Any(m => m.UserId == Model.CurrentUserId);
+        var isInvited = (Model.TeamData.HasPendingInvite || Model.IsInvitedView) && !isMember;
+        var isReadOnly = Model.IsInvitedView || !isMember;
+
+        <!-- Back Button -->
+        <div class="mb-3">
+            <a asp-page="/V2/Competitions/Detail" asp-route-id="@Model.TeamData.CompetitionId" class="btn btn-link text-decoration-none text-muted d-inline-flex align-items-center gap-1 p-0 hover-text-dark">
+                <span class="material-symbols-outlined fs-6">arrow_back</span>
+                Quay lại cuộc thi
+            </a>
+        </div>
+
+        <!-- Header Section -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-4 pb-3">
+            <div class="d-flex flex-column gap-2" style="min-width: 18rem;">
+                <h1 class="display-5 fw-bolder mb-0 text-dark">@Model.TeamData.TeamName</h1>
+                <p class="fs-6 text-muted mb-0">@Model.TeamData.Description</p>
+                @if (Model.TeamData.RegistrationDeadline.HasValue && Model.TeamData.RegistrationDeadline.Value < DateTime.UtcNow)
+                {
+                    <div class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 mt-2 d-inline-flex align-items-center gap-2">
+                        <span class="material-symbols-outlined fs-6">timer_off</span>
+                        <span>Đăng ký đã đóng (@TimeZoneDateTimeHelper.Format(Model.TeamData.RegistrationDeadline, null, "MMM dd, yyyy"))</span>
+                    </div>
+                }
+            </div>
+            <div class="d-flex align-items-center gap-3 w-100 w-md-auto">
+                @{
+                    var deadlinePassed = Model.TeamData.RegistrationDeadline.HasValue && Model.TeamData.RegistrationDeadline.Value < DateTime.UtcNow;
+                    var totalSlotsUsed = Model.TeamData.Members.Count + Model.TeamData.PendingInvites.Count;
+                    var teamFull = Model.TeamData.MaxTeamSize.HasValue && totalSlotsUsed >= Model.TeamData.MaxTeamSize.Value;
+                }
+
+                @if (isLeader && !Model.IsInvitedView)
+                {
+                    <button class="btn btn-outline-secondary fw-bold bg-white text-dark shadow-sm flex-grow-1 flex-md-grow-0 @(deadlinePassed ? "disabled" : "")"
+                            data-bs-toggle="modal" data-bs-target="#editTeamModal" @(deadlinePassed ? "disabled" : "")>
+                        Chỉnh sửa thông tin
+                    </button>
+
+                    @if (deadlinePassed)
+                    {
+                        <span class="badge bg-secondary px-3 py-2 fs-6 shadow-sm">Đăng ký kết thúc</span>
+                    }
+                    else if (teamFull)
+                    {
+                        <span class="badge bg-secondary px-3 py-2 fs-6 shadow-sm">Đội đã đầy</span>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary bg-primary-blue border-0 text-white fw-bold shadow-sm d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0"
+                                data-bs-toggle="modal" data-bs-target="#invitePlayerModal">
+                            <span class="material-symbols-outlined fs-6">add</span>
+                            Mời thành viên
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Status Banner -->
+        <div class="mb-4">
+            @if (Model.TeamData.Status == 1)
+            {
+                <div class="status-banner-participating rounded-3 p-3 d-flex align-items-center gap-3 shadow-sm border-0">
+                    <span class="material-symbols-outlined icon fs-4">check_circle</span>
+                    <p class="fs-6 fw-bold mb-0">Trạng thái: Đang tham gia - Đội của bạn đã sẵn sàng tham gia cuộc thi.</p>
+                </div>
+            }
+            else if (deadlinePassed)
+            {
+                if (Model.TeamData.Status == 2)
+                {
+                    <div class="status-banner-not-qualified rounded-3 p-3 d-flex align-items-center gap-3 shadow-sm">
+                        <span class="material-symbols-outlined icon fs-4">error</span>
+                        <p class="fs-6 fw-bold mb-0">Trạng thái: Không được chọn - Cuộc thi đã đóng đăng ký và đội của bạn không nằm trong danh sách tham gia chính thức.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="status-banner-not-qualified rounded-3 p-3 d-flex align-items-center gap-3 shadow-sm">
+                        <span class="material-symbols-outlined icon fs-4">error</span>
+                        <p class="fs-6 fw-bold mb-0">Trạng thái: Không đủ điều kiện - Hết hạn đăng ký và đội chưa sẵn sàng (chưa đủ thành viên tối thiểu).</p>
+                    </div>
+                }
+            }
+            else if (Model.TeamData.Status == 2)
+            {
+                <div class="status-banner-waitlisted rounded-3 p-3 d-flex align-items-center gap-3 shadow-sm border-0">
+                    <span class="material-symbols-outlined icon fs-4">hourglass_empty</span>
+                    <p class="fs-6 fw-bold mb-0">Trạng thái: Trong danh sách chờ - Đội đã đủ điều kiện, tuy nhiên cuộc thi đã đủ số lượng đội.</p>
+                </div>
+            }
+            else
+            {
+                <div class="status-banner-draft rounded-3 p-3 d-flex align-items-center gap-3 shadow-sm border-0">
+                    <span class="material-symbols-outlined icon fs-4">draft</span>
+                    <p class="fs-6 fw-bold mb-0">Trạng thái: Bản nháp - Đội chưa đủ thành viên tối thiểu để tham gia chính thức.</p>
+                </div>
+            }
+        </div>
+
+        <!-- Team Members Section -->
+        <div class="d-flex flex-column gap-4 pt-4">
+            <div class="d-flex flex-column gap-1">
+                <h2 class="h3 fw-bold text-dark mb-0">Thành viên đội</h2>
+                <p class="text-muted fs-6 mb-0">Quản lý danh sách thành viên bên dưới.</p>
+            </div>
+
+            <!-- Grid Layout -->
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+                @foreach (var member in Model.TeamData.Members)
+                {
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-4 hover-shadow transition-all">
+                            <div class="card-body d-flex flex-column align-items-center text-center gap-3 p-4">
+                                <div class="position-relative">
+                                    <img class="avatar-lg rounded-circle bg-light border border-4 border-white shadow-sm"
+                                         style="width: 4rem; height: 4rem; object-fit: cover;"
+                                         src="@(string.IsNullOrEmpty(member.AvatarUrl) ? "https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg" : member.AvatarUrl)"
+                                         alt="@member.FullName's Avatar"
+                                         onerror="this.src='https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg'" />
+                                    @if (member.IsLeader)
+                                    {
+                                        <div class="position-absolute bottom-0 end-0 text-dark fw-bold rounded-pill border border-2 border-white px-2 py-1" 
+                                             style="font-size: 0.65rem; transform: translate(10%, 10%); background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%); box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                            TRƯỞNG NHÓM
+                                        </div>
+                                    }
+                                    @if (member.IsDisqualified)
+                                    {
+                                        <div class="position-absolute top-0 start-50 translate-middle-x badge bg-danger text-white rounded-pill px-3 py-1 shadow-sm"
+                                             style="font-size: 0.7rem; z-index: 2; margin-top: -5px;">
+                                            ĐÃ BỊ LOẠI
+                                        </div>
+                                    }
+                                    @if (member.IsWithdrawn)
+                                    {
+                                        <div class="position-absolute top-0 start-50 translate-middle-x badge bg-secondary text-white rounded-pill px-3 py-1 shadow-sm"
+                                             style="font-size: 0.7rem; z-index: 2; margin-top: -5px;">
+                                            ĐÃ RÚT LUI
+                                        </div>
+                                    }
+                                </div>
+                                <div class="d-flex flex-column gap-1 w-100">
+                                    <h3 class="h5 fw-bold text-dark mb-0 text-truncate">@member.FullName</h3>
+                                    <p class="small text-muted mb-0 text-truncate">@member.Email</p>
+                                </div>
+                            </div>
+
+                            <div class="card-footer bg-white border-top-0 pt-0 pb-4 px-4">
+                                <div class="border-top pt-3 d-flex flex-column gap-2">
+                                    @if (isLeader && !Model.IsInvitedView)
+                                    {
+                                        if (member.IsLeader)
+                                        {
+                                            <button class="btn btn-light text-muted fw-bold w-100" disabled>Không thể xóa Trưởng nhóm</button>
+                                        }
+                                        else
+                                        {
+                                            @if (deadlinePassed)
+                                            {
+                                                <button class="btn btn-link text-decoration-none text-muted fw-medium py-1 w-100 disabled" disabled>
+                                                    Hành động bị khóa
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @if (!member.IsDisqualified)
+                                                {
+                                                    <form method="post" asp-page-handler="MakeLeader" class="w-100 m-0">
+                                                        <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                                                        <input type="hidden" name="newUserId" value="@member.UserId" />
+                                                        <button type="button" class="btn btn-link text-decoration-none text-muted fw-medium py-1 w-100 hover-text-dark"
+                                                                onclick="handleFormConfirmation(this.closest('form'), 'Chuyển quyền Trưởng nhóm?', 'Bạn có chắc chắn muốn chuyển quyền trưởng nhóm cho thành viên này không?', { confirmButtonClass: 'btn-warning text-dark' })">
+                                                            Chỉ định Trưởng nhóm
+                                                        </button>
+                                                    </form>
+                                                }
+                                                <button type="button" class="btn @(member.IsDisqualified ? "btn-danger" : "btn-light") text-dark fw-bold w-100"
+                                                        onclick="removeUser('@Model.TeamData.TeamId', '@member.UserId', this, 'member')">
+                                                    @(member.IsDisqualified ? "Xóa người bị loại" : "Xóa")
+                                                </button>
+                                            }
+                                        }
+                                    }
+                                    else if (member.UserId == Model.CurrentUserId && !member.IsLeader && !Model.IsInvitedView)
+                                    {
+                                        @if (deadlinePassed)
+                                        {
+                                            <button class="btn btn-outline-danger fw-bold w-100 disabled" disabled>
+                                                Bị khóa
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <form method="post" asp-page-handler="LeaveTeam" class="w-100 m-0">
+                                                <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                                                <input type="hidden" name="competitionId" value="@Model.TeamData.CompetitionId" />
+                                                <button type="button" class="btn btn-outline-danger fw-bold w-100" 
+                                                        onclick="handleFormConfirmation(this.closest('form'), 'Rời đội?', 'Bạn có chắc chắn muốn rời khỏi đội này không?', { confirmButtonClass: 'btn-danger' })">
+                                                    Rời đội
+                                                </button>
+                                            </form>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        // Empty space or placeholder for alignment if needed
+                                        <div style="height: 38px;"></div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @foreach (var pending in Model.TeamData.PendingInvites)
+                {
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-4 opacity-75">
+                            <div class="card-body d-flex flex-column align-items-center text-center gap-3 p-4">
+                                <div class="position-relative">
+                                    <img class="avatar-lg rounded-circle bg-light border border-4 border-white shadow-sm"
+                                         style="width: 4rem; height: 4rem; object-fit: cover;"
+                                         src="@(string.IsNullOrEmpty(pending.AvatarUrl) ? "https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg" : pending.AvatarUrl)"
+                                         alt="@pending.FullName's Avatar"
+                                         onerror="this.src='https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg'" />
+                                </div>
+                                <div class="d-flex flex-column gap-1 w-100">
+                                    <h3 class="h5 fw-bold text-dark mb-0 text-truncate">@pending.FullName</h3>
+                                    <p class="small text-muted mb-0 text-truncate">@pending.Email</p>
+                                    <span class="badge bg-warning text-dark mx-auto mt-1">Đang chờ lời mời</span>
+                                </div>
+                            </div>
+                            <div class="card-footer bg-white border-top-0 pt-0 pb-4 px-4">
+                                <div class="border-top pt-3 d-flex flex-column gap-2 text-center text-muted small">
+                                    @if (isLeader && !Model.IsInvitedView)
+                                    {
+                                        <button type="button" class="btn btn-outline-danger fw-bold w-100 @(deadlinePassed ? "disabled" : "")" @(deadlinePassed ? "disabled" : "")
+                                                onclick="removeUser('@Model.TeamData.TeamId', '@pending.UserId', this, 'invite')">
+                                            Hủy lời mời
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span>Vị trí đã đặt</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Footer / Danger Zone -->
+        @if (isMember && !Model.IsInvitedView)
+        {
+            <div class="mt-5 border-top pt-4 pb-5 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
+                @if (isLeader)
+                {
+                    @if (deadlinePassed)
+                    {
+                        <div class="text-danger fs-6 fw-bold">
+                            Không thể giải tán đội sau khi hết hạn đăng ký.
+                        </div>
+                        <button type="button" class="btn btn-outline-danger fw-bold px-4 py-2 disabled" disabled>
+                            Xóa đội
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="text-muted fs-6">
+                            Bạn muốn giải tán đội? Hành động này không thể hoàn tác.
+                        </div>
+                        <form method="post" asp-page-handler="DeleteTeam" class="m-0">
+                            <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                            <input type="hidden" name="competitionId" value="@Model.TeamData.CompetitionId" />
+                            <button type="button" class="btn btn-outline-danger fw-bold px-4 py-2" 
+                                    onclick="handleFormConfirmation(this.closest('form'), 'Xóa đội?', 'Bạn có chắc chắn muốn giải tán toàn bộ đội không? Hành động này không thể hoàn tác.', { confirmButtonClass: 'btn-danger' })">
+                                Xóa đội
+                            </button>
+                        </form>
+                    }
+                }
+                else
+                {
+                    @if (deadlinePassed)
+                    {
+                        <div class="text-danger fs-6 fw-bold">
+                            Không thể rời đội sau khi hết hạn đăng ký.
+                        </div>
+                        <button type="button" class="btn btn-outline-danger fw-bold px-4 py-2 disabled" disabled>
+                            Rời đội
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="text-muted fs-6">
+                            Bạn muốn rời đi? Cảnh báo: Bạn sẽ cần lời mời mới để gia nhập lại.
+                        </div>
+                        <form method="post" asp-page-handler="LeaveTeam" class="m-0">
+                            <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                            <input type="hidden" name="competitionId" value="@Model.TeamData.CompetitionId" />
+                            <button type="button" class="btn btn-outline-danger fw-bold px-4 py-2" 
+                                    onclick="handleFormConfirmation(this.closest('form'), 'Rời đội?', 'Bạn có chắc chắn muốn rời khỏi đội này không?', { confirmButtonClass: 'btn-danger' })">
+                                Rời đội
+                            </button>
+                        </form>
+                    }
+                }
+            </div>
+        }
+        else if (isInvited)
+        {
+            <div class="mt-5 border-top pt-4 pb-5 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
+                <div class="text-muted fs-6">
+                    Bạn đã được mời tham gia đội này.
+                </div>
+                @if (deadlinePassed)
+                {
+                    <div class="text-danger fs-6 fw-bold">
+                        Thời gian đăng ký đã kết thúc. Bạn không thể phản hồi lời mời này nữa.
+                    </div>
+                }
+                <form method="post" asp-page-handler="RespondInvite" class="d-flex gap-3 m-0">
+                    <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                    <input type="hidden" name="competitionId" value="@Model.TeamData.CompetitionId" />
+                    <button type="submit" name="state" value="2" class="btn btn-outline-danger fw-bold px-4 py-2 @(deadlinePassed ? "disabled" : "")" @(deadlinePassed ? "disabled" : "")>
+                        Từ chối
+                    </button>
+                    <button type="submit" name="state" value="1" class="btn btn-primary fw-bold px-4 py-2 bg-primary-blue text-white @(deadlinePassed ? "disabled" : "")" @(deadlinePassed ? "disabled" : "")>
+                        Chấp nhận
+                    </button>
+                </form>
+            </div>
+        }
+
+        <!-- Edit Team Modal (Leader Only) -->
+        @if (isLeader)
+        {
+            <div class="modal fade font-display" id="editTeamModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow-lg rounded-4">
+                        <div class="modal-header border-bottom-0 pb-0 pt-4 px-4">
+                            <h5 class="modal-title fw-bold">Chỉnh sửa thông tin đội</h5>
+                            <button type="button" class="btn-close rounded-circle p-2" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <form method="post" asp-page-handler="EditTeam">
+                            <div class="modal-body px-4 pt-4 pb-2">
+                                <input type="hidden" name="teamId" value="@Model.TeamData.TeamId" />
+                                <div id="modalAlertContainer" class="mb-3"></div>
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold small text-dark">Tên đội</label>
+                                    <input type="text" class="form-control bg-light py-2 fw-medium" name="teamName" id="editTeamName" value="@Model.TeamData.TeamName" required maxlength="150">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold small text-dark">Mô tả</label>
+                                    <textarea class="form-control bg-light py-3 fw-medium" name="description" id="editTeamDesc" rows="4" maxlength="1000">@Model.TeamData.Description</textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top px-4 py-3 bg-light rounded-bottom-4">
+                                <button type="button" class="btn text-secondary fw-bold border-0" data-bs-dismiss="modal">Hủy</button>
+                                <button type="submit" class="btn btn-primary bg-primary-blue border-0 text-white fw-bold px-4 shadow-sm" id="saveTeamBtn">Lưu thay đổi</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div id="inviteModalContainer">
+            @if (isLeader)
+            {
+                <div class="modal fade font-display" id="invitePlayerModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                        <div class="modal-content border-0 shadow-xl rounded-4 overflow-hidden" style="max-height: 90vh;">
+                            <input type="hidden" id="antiForgeryToken" name="__RequestVerificationToken" value="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken" />
+                            <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-white z-1">
+                                <div>
+                                    <h2 class="h5 fw-bold text-dark mb-0">Mời thành viên</h2>
+                                    <p class="small text-muted mb-0">Tìm kiếm đồng đội theo tên hoặc địa chỉ email</p>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+
+                            <div class="px-4 py-3 bg-white">
+                                <div id="modalAlerts"></div>
+                                <div class="d-flex align-items-center rounded-3 bg-light px-3 py-2 border-0" style="transition: all 0.2s;">
+                                    <span class="material-symbols-outlined text-primary-blue me-2">search</span>
+                                    <input type="text" id="playerSearchInput" class="form-control bg-transparent border-0 shadow-none px-0" placeholder="Tìm kiếm người chơi..." />
+                                </div>
+                            </div>
+
+                            <!-- Results Container -->
+                            <div class="flex-grow-1 overflow-auto px-2 custom-scrollbar" id="playerSearchResults" style="min-height: 200px; max-height: 50vh;">
+                                <div class="p-4 text-center text-muted small">
+                                    Nhập tên để tìm kiếm người chơi.
+                                </div>
+                            </div>
+
+                            <div class="px-4 py-3 border-top d-flex justify-content-end bg-white z-1">
+                                <button class="btn btn-primary bg-primary-blue border-0 text-white fw-bold shadow-sm px-4" data-bs-dismiss="modal">
+                                    Xong
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.LicosNotificationHub) {
+                window.LicosNotificationHub.onNotification("TEAM_UPDATED", (data) => {
+                    console.log("[SignalR] Team updated, reloading dashboard...", data);
+                    const toast = window.showToast ? window.showToast("Dữ liệu đội đã thay đổi. Đang cập nhật...", "info") : null;
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                });
+
+                window.LicosNotificationHub.onNotification("TEAM_KICKED", (data) => {
+                    console.log("[SignalR] User kicked from team, redirecting...", data);
+                    if (window.showGlobalError) {
+                        window.showGlobalError("Bạn đã bị xóa khỏi đội hoặc đội đã giải tán.");
+                    } else {
+                        alert("Bạn đã bị xóa khỏi đội hoặc đội đã giải tán.");
+                    }
+                    setTimeout(() => {
+                        window.location.href = `/V2/Competitions/Detail/${data.competitionId}`;
+                    }, 2000);
+                });
+
+                window.LicosNotificationHub.onNotification("TEAM_INVITE_CANCELED", (data) => {
+                    console.log("[SignalR] Invite canceled, redirecting...", data);
+                    setTimeout(() => {
+                        window.location.href = `/V2/Competitions/Detail/${data.competitionId}`;
+                    }, 2000);
+                });
+            } else {
+                console.warn("[SignalR] NotificationHub not initialized on this page yet.");
+            }
+        });
+
+        const teamId = '@(Model.TeamData?.TeamId.ToString())';
+        const bearerToken = '@Model.AccessToken';
+        const currentUserId = '@(Model.CurrentUserId.ToString())';
+
+        function getAuthHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${bearerToken}`
+            };
+        }
+
+        function showPageAlert(message, type = 'danger') {
+            if (type === 'success') {
+                if (window.showGlobalSuccess) {
+                    window.showGlobalSuccess(message);
+                } else {
+                    alert(message);
+                }
+            } else {
+                if (window.showGlobalError) {
+                    window.showGlobalError(message);
+                } else {
+                    alert(message);
+                }
+            }
+        }
+
+        async function extractError(res) {
+            try {
+                const text = await res.text();
+                try {
+                    const json = JSON.parse(text);
+                    if (json.errors) return Object.values(json.errors).flat().join('<br>');
+                    if (json.title) return json.title;
+                    return text || 'Unknown error occurred.';
+                } catch (e) {
+                    return text || 'Unknown error occurred.';
+                }
+            } catch {
+                return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+            }
+        }
+
+        // --- Player Search and Invite Logic ---
+        const searchInput = document.getElementById('playerSearchInput');
+        const resultsContainer = document.getElementById('playerSearchResults');
+        let searchTimeout = null;
+
+        const cIdForSearch = '@(Model.TeamData?.CompetitionId.ToString())';
+
+        const currentSlotsUsed = @((Model.TeamData?.Members.Count ?? 0) + (Model.TeamData?.PendingInvites.Count ?? 0));
+        const maxSlots = @(Model.TeamData?.MaxTeamSize ?? 999);
+        let hasInvitedSomeone = false;
+
+        const inviteModal = document.getElementById('invitePlayerModal');
+        if (inviteModal) {
+            inviteModal.addEventListener('hidden.bs.modal', function () {
+                if (hasInvitedSomeone) {
+                    window.location.reload();
+                }
+            });
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function(e) {
+                const query = e.target.value.trim();
+                clearTimeout(searchTimeout);
+
+                if (query.length < 2) {
+                    resultsContainer.innerHTML = '<div class="p-4 text-center text-muted small">Nhập ít nhất 2 ký tự để tìm kiếm.</div>';
+                    return;
+                }
+
+                resultsContainer.innerHTML = '<div class="p-4 text-center"><div class="spinner-border spinner-border-sm text-primary-blue" role="status"></div></div>';
+                searchTimeout = setTimeout(() => performSearch(query), 300);
+            });
+        }
+
+        async function performSearch(query) {
+            try {
+                // Fetch to Razor Page Handler -> proxy to Backend
+                const res = await fetch(`?handler=SearchPlayers&competitionId=${cIdForSearch}&q=${encodeURIComponent(query)}`);
+                if (!res.ok) throw new Error('Tìm kiếm thất bại');
+                const users = await res.json();
+                renderSearchResults(users);
+            } catch (err) {
+                resultsContainer.innerHTML = '<div class="p-4 text-center text-danger small">Lỗi khi tải kết quả tìm kiếm.</div>';
+            }
+        }
+
+        function renderSearchResults(users) {
+            if (!users || users.length === 0) {
+                resultsContainer.innerHTML = '<div class="p-4 text-center text-muted small">Không tìm thấy người chơi nào phù hợp.</div>';
+                return;
+            }
+
+            // Loại bỏ bản thân khỏi danh sách tìm kiếm
+            users = users.filter(u => u.userId !== currentUserId);
+
+            if (users.length === 0) {
+                resultsContainer.innerHTML = '<div class="p-4 text-center text-muted small">Không tìm thấy người chơi nào phù hợp.</div>';
+                return;
+            }
+
+            let html = '';
+            const isFull = currentSlotsUsed >= maxSlots;
+
+            if (isFull) {
+                html += '<div class="alert alert-warning mx-3 mt-3 mb-0 small"><span class="fw-bold">Đội đã đầy:</span> Bạn không thể mời thêm thành viên.</div>';
+            }
+
+            for (const u of users) {
+                const avatar = u.avatarUrl || "https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg";
+                let actionForm = '';
+
+                if (u.status === 'Declined') {
+                    if (isFull) {
+                        actionForm = `<button class="btn btn-light text-muted fw-bold rounded-pill border px-4" disabled style="font-size: 0.8rem;">Full</button>`;
+                    } else {
+                        actionForm = `
+                            <button onclick="inviteUser('${u.userId}', true, this)" class="btn btn-warning bg-warning text-dark fw-bold rounded-pill border-0 d-flex align-items-center gap-1 shadow-sm px-3" style="font-size: 0.8rem;">
+                                <span class="material-symbols-outlined" style="font-size: 1rem;">warning</span> Vẫn gửi?
+                            </button>`;
+                    }
+                } else if (u.status === 'Joined' || u.status === 'Invited' || u.status === 'Requested') {
+                    actionForm = `
+                        <button class="btn btn-light text-muted fw-bold rounded-pill border px-4" disabled style="font-size: 0.8rem;">
+                            Không khả dụng
+                        </button>`;
+                } else {
+                    if (isFull) {
+                         actionForm = `<button class="btn btn-light text-muted fw-bold rounded-pill border px-4" disabled style="font-size: 0.8rem;">Đầy</button>`;
+                    } else {
+                        actionForm = `
+                            <button onclick="inviteUser('${u.userId}', false, this)" class="btn btn-primary bg-primary-blue border-0 text-white fw-bold rounded-pill shadow-sm d-flex align-items-center gap-1 px-4" style="font-size: 0.8rem;">
+                                <span class="material-symbols-outlined" style="font-size: 1rem;">add</span> Mời
+                            </button>`;
+                    }
+                }
+
+                html += `
+                    <div class="d-flex align-items-center justify-content-between p-3 border-bottom hover-bg-light transition-all">
+                        <div class="d-flex align-items-center gap-3">
+                            <img class="avatar-lg rounded-circle shadow-sm border" style="width: 3rem; height: 3rem;" src="${avatar}" alt="${u.fullName}'s Avatar" onerror="this.src='https://lh3.googleusercontent.com/aida-public/AB6AXuAJs3NcDtJeUEAsgcMrPDBUL5VL1F3VtwUNxTH8Rm0ozmx7GphxD0TRu_wa-dIXPZZ09eub-VZAZkzzASi1L04KeaGgigfVmK5sDSsFlGNCm9Jfcd3PC8EERljKFEq4M4I74liEBCtQJrwQHTRwdOMfpGkWZfFibiAp5wS3uwMxalh8VFbAObrZ2CVgWFsNHypFkg4qf0hP1_pgL4ZMpRIZ0cO5GMC293yJSSAglCVMJkvwhbGmfWndYgf4PA6bToceTq_8IUdOqQg'" />
+                            <div class="d-flex flex-column">
+                                <h3 class="h6 fw-bold text-dark mb-0">${u.fullName}</h3>
+                                <p class="small text-muted mb-0 text-truncate">${u.email || ''}</p>
+                            </div>
+                        </div>
+                        <div>${actionForm}</div>
+                    </div>
+                `;
+            }
+            resultsContainer.innerHTML = html;
+        }
+
+        async function inviteUser(userId, force, btnElement) {
+            if (force) {
+                const confirmed = await window.showGlobalConfirm('Gửi lại lời mời?', 'Người này đã từ chối trước đó. Bạn vẫn muốn gửi lại lời mời?', { confirmButtonClass: 'btn-warning text-dark' });
+                if (!confirmed) return;
+            }
+
+            const originalHtml = btnElement.innerHTML;
+            const originalClass = btnElement.className;
+
+            btnElement.disabled = true;
+            btnElement.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"></div>';
+
+            try {
+                const token = document.getElementById('antiForgeryToken').value;
+                const formData = new FormData();
+                formData.append('userId', userId);
+                formData.append('force', force);
+                formData.append('__RequestVerificationToken', token);
+
+                const res = await fetch(`?handler=InviteUser&id=${teamId}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (res.ok) {
+                    btnElement.className = 'btn btn-success text-white fw-bold rounded-pill border px-4';
+                    btnElement.innerHTML = '<span class="material-symbols-outlined" style="font-size: 1rem;">check</span> Đã mời';
+                    hasInvitedSomeone = true;
+
+                    const alerts = document.getElementById('modalAlerts');
+                    alerts.innerHTML = `
+                        <div class="alert alert-success alert-dismissible fade show shadow-sm text-center mb-0 mt-3 mx-3 py-2 small" role="alert">
+                            Đã gửi lời mời! Thành viên đã được thêm vào danh sách chờ.
+                            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>`;
+                } else {
+                    const errText = await extractError(res);
+                    const alerts = document.getElementById('modalAlerts');
+
+                    // --- Xử lý cho trường hợp người dùng đã từ chối (Force Invite) ---
+                    if (res.status === 409 && (errText.includes('từ chối') || errText.includes('Force=true'))) {
+                        btnElement.disabled = false;
+                        btnElement.className = 'btn btn-warning bg-warning text-dark fw-bold rounded-pill border-0 d-flex align-items-center gap-1 shadow-sm px-3';
+                        btnElement.innerHTML = '<span class="material-symbols-outlined" style="font-size: 1rem;">warning</span> Vẫn gửi?';
+                        // Cập nhật hàm gọi để lần sau bấm sẽ là force = true
+                        btnElement.onclick = () => inviteUser(userId, true, btnElement);
+
+                        alerts.innerHTML = `
+                            <div class="alert alert-warning alert-dismissible fade show shadow-sm text-center mb-0 mt-3 mx-3 py-2 small" role="alert">
+                                <span class="fw-bold">Thông báo:</span> Người dùng trước đó đã từ chối lời mời. Bạn có chắc chắn muốn mời lại họ không?
+                                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>`;
+                        return;
+                    }
+
+                    btnElement.disabled = false;
+                    btnElement.className = originalClass;
+                    btnElement.innerHTML = originalHtml;
+                    if (alerts) {
+                        alerts.innerHTML = `
+                            <div class="alert alert-danger alert-dismissible fade show shadow-sm text-center mb-0 mt-3 mx-3 py-2 small" role="alert">
+                                ${errText}
+                                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>`;
+                    }
+                }
+            } catch (err) {
+                btnElement.disabled = false;
+                if (typeof originalClass !== 'undefined') btnElement.className = originalClass;
+                if (typeof originalHtml !== 'undefined') btnElement.innerHTML = originalHtml;
+                showPageAlert('Đã xảy ra lỗi kết nối mạng.', 'danger');
+            }
+        }
+
+        async function removeUser(tId, userId, btnElement, type) {
+            const title = type === 'invite' ? 'Hủy lời mời?' : 'Xóa thành viên?';
+            const msg = type === 'invite' ? 'Bạn có chắc chắn muốn hủy lời mời này không?' : 'Bạn có chắc chắn muốn xóa thành viên này khỏi đội không?';
+            
+            const confirmed = await window.showGlobalConfirm(title, msg, { confirmButtonClass: 'btn-danger' });
+            if (!confirmed) return;
+
+            const originalHtml = btnElement.innerHTML;
+            btnElement.disabled = true;
+            btnElement.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"></div>';
+
+            try {
+                // To fetch securely against ASP.NET Page Handlers, we need AntiForgery token
+                const tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+                const token = tokenEl ? tokenEl.value : '';
+
+                const formData = new FormData();
+                formData.append('teamId', tId);
+                formData.append('userId', userId);
+                if (token) formData.append('__RequestVerificationToken', token);
+
+                const res = await fetch(`?handler=RemoveMemberXHR`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (res.ok) {
+                    showPageAlert('Thành công.', 'success');
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                } else {
+                    const errText = await extractError(res);
+                    btnElement.disabled = false;
+                    btnElement.innerHTML = originalHtml;
+                    showPageAlert(errText, 'danger');
+                }
+            } catch (err) {
+                btnElement.disabled = false;
+                btnElement.innerHTML = originalHtml;
+                showPageAlert('Đã xảy ra lỗi kết nối mạng.', 'danger');
+            }
+        }
+
+        async function handleFormConfirmation(form, title, message, options = {}) {
+            const confirmed = await window.showGlobalConfirm(title, message, options);
+            if (confirmed) {
+                form.submit();
+            }
+        }
+    </script>
+}

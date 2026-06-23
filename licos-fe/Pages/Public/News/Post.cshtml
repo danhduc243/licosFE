@@ -1,0 +1,188 @@
+@page
+@model licos_fe.Pages.Public.News.PostModel
+@{
+    if (Model.PostDetail == null) return;
+    Layout = "_PublicLayout";
+    
+    var detail = Model.PostDetail;
+    ViewData["Title"] = detail.Title;
+    
+    var imgUrl = string.IsNullOrWhiteSpace(detail.CoverMediaUrl) 
+        ? "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" 
+        : detail.CoverMediaUrl;
+
+    var authorName = string.IsNullOrWhiteSpace(detail.CreatedByUserName) 
+        ? "Admin User" 
+        : detail.CreatedByUserName;
+
+    var publishDate = (detail.PublishedAt ?? detail.CreatedAt).ToString("dd/MM/yyyy");
+}
+
+@section Styles {
+    <style>
+        .article-header {
+            background-color: var(--clinical-bg);
+            padding: 3rem 0;
+            border-bottom: 1px solid var(--clinical-border);
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+        .article-meta {
+            color: var(--clinical-text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+        .article-content {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: var(--clinical-text);
+        }
+        .article-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            margin: 2rem 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .author-box {
+            background-color: var(--clinical-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            margin-top: 3rem;
+            border: 1px solid var(--clinical-border);
+        }
+        .related-card { 
+            transition: transform 0.2s; 
+            border: none; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+        }
+        .related-card:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1); 
+        }
+    </style>
+}
+
+@section DashboardHeader {
+    <header class="article-header text-center">
+        <div class="container" style="max-width: 800px;">
+            <span class="badge bg-primary px-3 py-2 rounded-pill mb-3">Thông Báo</span>
+            <h1 class="display-5 fw-bold mb-3">@detail.Title</h1>
+            <div class="article-meta d-flex justify-content-center align-items-center gap-3 flex-wrap">
+                <span><i class="bi bi-calendar3 me-1"></i> @publishDate</span>
+                <span><i class="bi bi-person me-1"></i> @authorName</span>
+                <span><i class="bi bi-clock me-1"></i> @Model.ReadTimeMinutes phút đọc</span>
+            </div>
+        </div>
+    </header>
+}
+
+<article class="bg-white">
+    <div class="container" style="max-width: 800px;">
+        @if (!string.IsNullOrWhiteSpace(detail.Excerpt))
+        {
+            <p class="lead fw-normal text-muted mb-4">@detail.Excerpt</p>
+        }
+        
+        <div class="text-center mb-5 mt-4">
+            <img src="@imgUrl" alt="Ảnh bìa bài viết" class="img-fluid rounded-4 shadow-sm" style="max-height: 500px; object-fit: cover; width: 100%;">
+        </div>
+
+        <div class="article-content">
+            @Html.Raw(detail.ContentHtml)
+        </div>
+
+        <!-- Author Box -->
+        @if (detail.Author != null)
+        {
+            var authorAvatar = string.IsNullOrWhiteSpace(detail.Author.AvatarUrl) 
+                ? $"https://ui-avatars.com/api/?name={Uri.EscapeDataString(detail.Author.FullName)}&background=0d6efd&color=fff"
+                : detail.Author.AvatarUrl;
+
+            <div class="author-box mt-5">
+                <img src="@authorAvatar" alt="Avatar của @detail.Author.FullName" class="rounded-circle object-fit-cover shadow-sm" width="60" height="60">
+                <div>
+                    <h5 class="fw-bold mb-1">
+                        @detail.Author.FullName 
+                        @if(!string.IsNullOrEmpty(detail.Author.Role))
+                        {
+                            <span class="badge bg-secondary ms-2" style="font-size:0.75em;">@detail.Author.Role</span>
+                        }
+                    </h5>
+                    
+                    @if(detail.Author.OrganizedCompetitions != null && detail.Author.OrganizedCompetitions.Any())
+                    {
+                        <div class="mt-2 text-primary small">
+                            <strong class="text-dark">Cuộc Thi Đã Tổ Chức:</strong>
+                            <ul class="mb-0 ps-3 mt-1 text-muted">
+                                @foreach(var comp in detail.Author.OrganizedCompetitions.Take(3))
+                                {
+                                    <li><span class="fw-bold">[@comp.CompetitionCode]</span> @comp.Title</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0 small">Điều phối viên & Quản trị hệ thống tại LICOS.</p>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="author-box mt-5">
+                <img src="https://ui-avatars.com/api/?name=@Uri.EscapeDataString(authorName)&background=0d6efd&color=fff" alt="Avatar của @authorName" class="rounded-circle shadow-sm" width="60" height="60">
+                <div>
+                    <h5 class="fw-bold mb-1">@authorName</h5>
+                    <p class="text-muted mb-0 small">Điều phối viên & Quản trị hệ thống tại LICOS.</p>
+                </div>
+            </div>
+        }
+    </div>
+</article>
+
+<!-- Related Posts -->
+<section class="py-5 bg-light border-top mt-5 rounded-4">
+    <div class="container" style="max-width: 1000px;">
+        <h3 class="fw-bold mb-4 px-3">Bài Viết Khác</h3>
+        <div class="row g-4 px-3">
+            @if (Model.RelatedPosts.Any())
+            {
+                @foreach (var related in Model.RelatedPosts)
+                {
+                    var relatedImgUrl = string.IsNullOrWhiteSpace(related.CoverMediaUrl) 
+                        ? "https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
+                        : related.CoverMediaUrl;
+                    
+                    var relatedDate = (related.PublishedAt ?? related.CreatedAt).ToString("dd/MM/yyyy");
+
+                    <div class="col-md-6">
+                        <div class="card h-100 related-card rounded-4">
+                            <div class="row g-0 h-100">
+                                <div class="col-4">
+                                    <img src="@relatedImgUrl" class="img-fluid rounded-start-4 h-100 object-fit-cover" alt="Ảnh bìa">
+                                </div>
+                                <div class="col-8">
+                                    <div class="card-body">
+                                        <h6 class="card-title fw-bold mb-2">
+                                            <a asp-page="/Public/News/Post" asp-route-id="@related.PublicPostId" class="text-dark text-decoration-none stretched-link">@related.Title</a>
+                                        </h6>
+                                        <p class="card-text text-muted small mb-0">@relatedDate</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="col-12 text-muted px-3">Không có bài viết khác để xem.</div>
+            }
+        </div>
+    </div>
+</section>

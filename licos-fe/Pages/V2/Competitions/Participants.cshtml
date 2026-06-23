@@ -1,0 +1,506 @@
+@page "/V2/Competitions/Participants/{competitionId:guid}"
+@model licos_fe.Pages.V2.Competitions.ParticipantsModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Quản lý người tham gia";
+    ViewData["RoleBadge"] = "ORGANIZER";
+    ViewData["ActivePage"] = "CompetitionsIndex";
+
+    var competition = Model.Competition;
+    var timeZoneLabel = licos_fe.Auth.UserTimeZoneHelper.FormatTimeZoneLabel(Model.UserTimeZoneId);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-org-competition.css" asp-append-version="true" />
+}
+
+<div class="v2-org-shell v2-org-manage-shell v2-org-participants-shell">
+    @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+    {
+        <div class="alert alert-success">@Model.FlashSuccess</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+    {
+        <div class="alert alert-warning">@Model.FlashError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (competition is null)
+    {
+        <div class="alert alert-warning">Không tìm thấy cuộc thi.</div>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-end mb-4 gap-3 flex-wrap">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1 small">
+                        <li class="breadcrumb-item"><a asp-page="/V2/Organizer/Dashboard" class="text-decoration-none">Bảng điều khiển</a></li>
+                        <li class="breadcrumb-item"><a asp-page="/V2/Competitions/Manage" asp-route-id="@competition.CompetitionId" class="text-decoration-none">Quản lý</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Người tham gia</li>
+                    </ol>
+                </nav>
+                <h2 class="fw-bold mb-1">Quản lý người tham gia</h2>
+                <p class="text-muted mb-0">
+                    Cuộc thi: <strong>@competition.CompetitionCode - @competition.Title</strong>
+                    · Múi giờ hiển thị: <strong>@timeZoneLabel</strong>
+                </p>
+            </div>
+            @*<div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-secondary shadow-sm" disabled title="Ngoài phạm vi UC-ORG-04">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Xuất dữ liệu
+                </button>
+                <button type="button" class="btn btn-primary shadow-sm" disabled title="Ngoài phạm vi UC-ORG-04">
+                    <i class="bi bi-person-plus me-1"></i> Thêm thủ công
+                </button>
+            </div>*@
+        </div>
+
+        @if (!Model.IsParticipantActionsEnabled)
+        {
+            <div class="alert alert-warning mb-4">
+                @Model.ParticipantActionsHint
+            </div>
+        }
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6 col-xl-3">
+                <div class="v2-org-participants-stat">
+                    <div class="label">Tổng người tham gia</div>
+                    <div class="value">@Model.TotalParticipants</div>
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="v2-org-participants-stat">
+                    <div class="label">Đang tham gia</div>
+                    <div class="value">@Model.TotalActiveParticipants</div>
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="v2-org-participants-stat">
+                    <div class="label">Số đội hiển thị</div>
+                    <div class="value">@Model.TotalTeams</div>
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="v2-org-participants-stat">
+                    <div class="label">Mục cá nhân</div>
+                    <div class="value">@Model.IndividualParticipants.Count</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="v2-org-card">
+            <div class="v2-org-card-body">
+                <form method="get" class="row g-3 align-items-end mb-4">
+                    <input type="hidden" name="competitionId" value="@competition.CompetitionId" />
+                    <div class="col-md-5">
+                        <label class="form-label">Tìm kiếm</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-search"></i></span>
+                            <input name="search"
+                                   value="@Model.Search"
+                                   class="form-control border-start-0 ps-0 bg-light"
+                                   placeholder="Tên đội, tên thành viên hoặc email..." />
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Trạng thái</label>
+                        <select name="status" class="form-select bg-light">
+                            <option value="ALL" selected="@(Model.IsFilterSelected("ALL") ? "selected" : null)">Tất cả</option>
+                            <option value="REGISTERED" selected="@(Model.IsFilterSelected("REGISTERED") ? "selected" : null)">Đang tham gia</option>
+                            <option value="WITHDRAWN" selected="@(Model.IsFilterSelected("WITHDRAWN") ? "selected" : null)">Rút lui</option>
+                            <option value="DISQUALIFIED" selected="@(Model.IsFilterSelected("DISQUALIFIED") ? "selected" : null)">Bị loại</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex justify-content-md-end gap-2 flex-wrap">
+                        <button type="submit" class="btn btn-outline-primary">Lọc dữ liệu</button>
+                        <a asp-page="/V2/Competitions/Participants" asp-route-competitionId="@competition.CompetitionId" class="btn btn-outline-secondary">Đặt lại</a>
+                        @*<button type="button" class="btn btn-outline-primary" disabled title="Ngoài phạm vi UC-ORG-04">Duyệt tất cả mục chờ</button>*@
+                    </div>
+                </form>
+
+                @*<div class="v2-org-defer-note mb-3">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Các thao tác <strong>Xuất dữ liệu</strong>, <strong>Thêm thủ công</strong>, <strong>Duyệt tất cả mục chờ</strong> và <strong>Nhắn tin</strong> đang tạm hoãn ngoài phạm vi UC-ORG-04.
+                </div>*@
+
+                <div class="table-responsive v2-org-participants-table-wrap">
+                    <table class="table table-hover align-middle v2-org-participants-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:40px;"><input class="form-check-input" type="checkbox" disabled /></th>
+                                <th>Đội / Người tham gia</th>
+                                <th>Thành viên</th>
+                                <th>Đăng ký (@timeZoneLabel)</th>
+                                <th>Trạng thái</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (Model.TeamGroups.Count == 0 && Model.IndividualParticipants.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="py-4 text-center text-muted">Không có dữ liệu người tham gia phù hợp bộ lọc.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var team in Model.TeamGroups)
+                            {
+                                var teamRowId = team.TeamId.ToString("N");
+                                var teamStatusClass = Model.ResolveTeamStatusBadgeClass(team.TeamStatusCode);
+                                var teamStatusLabel = Model.ResolveTeamStatusLabel(team.TeamStatusCode);
+                                <tr>
+                                    <td><input class="form-check-input" type="checkbox" disabled /></td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="v2-org-entity-icon team">
+                                                <i class="bi bi-people-fill"></i>
+                                            </div>
+                                            <div>
+                                                <h6 class="fw-bold mb-0">@team.TeamName</h6>
+                                                <small class="text-muted">Đội • @team.Members.Count thành viên</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="v2-org-avatar-stack">
+                                            @foreach (var member in team.Members.Take(5))
+                                            {
+                                                if (!string.IsNullOrWhiteSpace(member.AvatarUrl))
+                                                {
+                                                    <img src="@member.AvatarUrl" class="avatar" alt="@member.DisplayName" title="@member.DisplayName" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="avatar fallback" title="@member.DisplayName">@(string.IsNullOrWhiteSpace(member.DisplayName) ? "?" : member.DisplayName.Trim()[0].ToString().ToUpperInvariant())</span>
+                                                }
+                                            }
+                                            @if (team.Members.Count > 5)
+                                            {
+                                                <span class="avatar fallback">+@(team.Members.Count - 5)</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td><small class="text-muted">@TimeZoneDateTimeHelper.Format(team.RegisteredAt, Model.UserTimeZoneId)</small></td>
+                                    <td><span class="@teamStatusClass rounded-pill px-3 py-1">@teamStatusLabel</span></td>
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#manage-members-@teamRowId">
+                                                Quản lý thành viên
+                                            </button>
+                                            <div class="btn-group">
+                                                <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                    <i class="bi bi-three-dots-vertical"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                                    @*<li><button type="button" class="dropdown-item" disabled><i class="bi bi-envelope me-2"></i>Nhắn tin (tạm hoãn)</button></li>*@
+                                                    <li>
+                                                        <button type="button"
+                                                                class="dropdown-item text-warning"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#suspend-team-@teamRowId"
+                                                                disabled="@(!team.CanSuspend)">
+                                                            <i class="bi bi-pause-circle me-2"></i>Truất quyền thi đấu
+                                                        </button>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider"></li>
+                                                    <li>
+                                                        <button type="button"
+                                                                class="dropdown-item text-danger"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#remove-team-@teamRowId"
+                                                                disabled="@(!team.CanRemove)">
+                                                            <i class="bi bi-trash3 me-2"></i>Rút lui
+                                                        </button>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+
+                            foreach (var participant in Model.IndividualParticipants)
+                            {
+                                var participantRowId = participant.ParticipantId.ToString("N");
+                                var statusClass = Model.ResolveStatusBadgeClass(participant.RegistrationStatusCode);
+                                var statusLabel = Model.ResolveStatusLabel(participant.RegistrationStatusCode);
+                                var canRemoveParticipant = Model.IsParticipantActionsEnabled
+                                    && string.Equals(participant.RegistrationStatusCode, "REGISTERED", StringComparison.OrdinalIgnoreCase);
+
+                                <tr>
+                                    <td><input class="form-check-input" type="checkbox" disabled /></td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="v2-org-entity-icon individual">
+                                                <i class="bi bi-person-fill"></i>
+                                            </div>
+                                            <div>
+                                                <h6 class="fw-bold mb-0">@participant.DisplayName</h6>
+                                                <small class="text-muted">@participant.Email</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="v2-org-avatar-stack">
+                                            @if (!string.IsNullOrWhiteSpace(participant.AvatarUrl))
+                                            {
+                                                <img src="@participant.AvatarUrl" class="avatar" alt="@participant.DisplayName" />
+                                            }
+                                            else
+                                            {
+                                                <span class="avatar fallback">@(string.IsNullOrWhiteSpace(participant.DisplayName) ? "?" : participant.DisplayName.Trim()[0].ToString().ToUpperInvariant())</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td><small class="text-muted">@TimeZoneDateTimeHelper.Format(participant.RegisteredAt, Model.UserTimeZoneId)</small></td>
+                                    <td><span class="@statusClass rounded-pill px-3 py-1">@statusLabel</span></td>
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end gap-2">
+                                            @*<button type="button" class="btn btn-sm btn-light" disabled title="Ngoài phạm vi UC-ORG-04">
+                                                <i class="bi bi-envelope"></i>
+                                            </button>*@
+                                            @if (canRemoveParticipant)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#remove-individual-@participantRowId">
+                                                    Loại
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">Không khả dụng</span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="v2-org-modal-host">
+                    @foreach (var team in Model.TeamGroups)
+                    {
+                        var teamRowId = team.TeamId.ToString("N");
+
+                        <div class="modal fade" id="suspend-team-@teamRowId" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Truất quyền thi đấu - @team.TeamName</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <form method="post" asp-page-handler="SuspendTeam">
+                                        <div class="modal-body">
+                                            <input type="hidden" name="competitionId" value="@competition.CompetitionId" />
+                                            <input type="hidden" name="teamId" value="@team.TeamId" />
+                                            <label class="form-label">Lý do (bắt buộc)</label>
+                                            <textarea name="reason" class="form-control" rows="3" maxlength="1000" required></textarea>
+                                            <div class="form-text">Thao tác này sẽ truất quyền thi đấu các thành viên đang hoạt động (chuyển sang <code>DISQUALIFIED</code>) và hạ trạng thái đội về <code>DRAFT</code>.</div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-warning">Xác nhận truất quyền thi đấu</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal fade" id="remove-team-@teamRowId" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Rút lui - @team.TeamName</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <form method="post" asp-page-handler="RemoveTeam">
+                                        <div class="modal-body">
+                                            <input type="hidden" name="competitionId" value="@competition.CompetitionId" />
+                                            <input type="hidden" name="teamId" value="@team.TeamId" />
+                                            <label class="form-label">Lý do (bắt buộc)</label>
+                                            <textarea name="reason" class="form-control" rows="3" maxlength="1000" required></textarea>
+                                            <div class="form-text">Thao tác này sẽ ghi nhận rút lui cho thành viên đang hoạt động (chuyển sang <code>WITHDRAWN</code>), tắt toàn bộ thành viên đội và đánh dấu đội là <code>Deleted</code>.</div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-danger">Xác nhận rút lui</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal fade" id="manage-members-@teamRowId" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Quản lý thành viên - @team.TeamName</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>Thành viên</th>
+                                                        <th>Vai trò</th>
+                                                        <th>Trạng thái</th>
+                                                        <th>Thao tác UC-ORG-04</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                @foreach (var member in team.Members)
+                                                {
+                                                    var memberStatusClass = Model.ResolveStatusBadgeClass(member.RegistrationStatusCode);
+                                                    var memberStatusLabel = Model.ResolveStatusLabel(member.RegistrationStatusCode);
+                                                    var canRemoveMember = Model.IsParticipantActionsEnabled
+                                                        && string.Equals(member.RegistrationStatusCode, "REGISTERED", StringComparison.OrdinalIgnoreCase);
+                                                    var replacementCandidates = member.IsTeamLeader
+                                                        ? Model.GetReplacementCaptainCandidates(team.TeamId, member.UserId)
+                                                        : [];
+                                                    var canSubmitLeaderRemoval = !member.IsTeamLeader || replacementCandidates.Count > 0;
+                                                    var canSubmitRemoveMember = canRemoveMember && canSubmitLeaderRemoval;
+
+                                                    <tr>
+                                                        <td>
+                                                            <div class="fw-semibold">@member.DisplayName</div>
+                                                            <small class="text-muted">@member.Email</small>
+                                                        </td>
+                                                        <td>
+                                                            @if (member.IsTeamLeader)
+                                                            {
+                                                                <span class="badge text-bg-primary">Đội trưởng</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="text-muted">Thành viên</span>
+                                                            }
+                                                        </td>
+                                                        <td><span class="@memberStatusClass rounded-pill px-3 py-1">@memberStatusLabel</span></td>
+                                                        <td>
+                                                            @if (!canRemoveMember)
+                                                            {
+                                                                <span class="text-muted small">Không khả dụng</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <form method="post" asp-page-handler="RemoveParticipant" class="v2-org-member-action-form">
+                                                                    <input type="hidden" name="competitionId" value="@competition.CompetitionId" />
+                                                                    <input type="hidden" name="participantId" value="@member.ParticipantId" />
+
+                                                                    <select name="removalTypeCode" class="form-select form-select-sm" required>
+                                                                        <option value="WITHDRAWN">Rút lui (WITHDRAWN)</option>
+                                                                        <option value="DISQUALIFIED">Bị loại (DISQUALIFIED)</option>
+                                                                    </select>
+                                                                    <input name="reason"
+                                                                           class="form-control form-control-sm"
+                                                                           maxlength="1000"
+                                                                           required
+                                                                           placeholder="Lý do" />
+                                                                    @if (member.IsTeamLeader)
+                                                                    {
+                                                                        <select name="replacementCaptainUserId" class="form-select form-select-sm" required>
+                                                                            @if (replacementCandidates.Count == 0)
+                                                                            {
+                                                                                <option value="">Không có đội trưởng thay thế hợp lệ</option>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <option value="">Chọn đội trưởng thay thế</option>
+                                                                                @foreach (var candidate in replacementCandidates)
+                                                                                {
+                                                                                    <option value="@candidate.UserId">@candidate.DisplayName</option>
+                                                                                }
+                                                                            }
+                                                                        </select>
+                                                                    }
+                                                                    <button type="submit"
+                                                                            class="btn btn-sm btn-outline-danger"
+                                                                            disabled="@(!canSubmitRemoveMember)"
+                                                                            onclick="return confirm('Xác nhận loại thành viên khỏi cuộc thi?');">
+                                                                        Loại
+                                                                    </button>
+                                                                </form>
+                                                                @if (member.IsTeamLeader && replacementCandidates.Count == 0)
+                                                                {
+                                                                <div class="small text-danger mt-1">Thiếu đội trưởng thay thế hợp lệ.</div>
+                                                                }
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @foreach (var participant in Model.IndividualParticipants)
+                    {
+                        var participantRowId = participant.ParticipantId.ToString("N");
+                        var canRemoveParticipant = Model.IsParticipantActionsEnabled
+                            && string.Equals(participant.RegistrationStatusCode, "REGISTERED", StringComparison.OrdinalIgnoreCase);
+
+                        if (!canRemoveParticipant)
+                        {
+                            continue;
+                        }
+
+                        <div class="modal fade" id="remove-individual-@participantRowId" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Loại người tham gia - @participant.DisplayName</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                    </div>
+                                    <form method="post" asp-page-handler="RemoveParticipant">
+                                        <div class="modal-body">
+                                            <input type="hidden" name="competitionId" value="@competition.CompetitionId" />
+                                            <input type="hidden" name="participantId" value="@participant.ParticipantId" />
+                                            <div class="mb-3">
+                                                <label class="form-label">Kiểu loại</label>
+                                                <select name="removalTypeCode" class="form-select" required>
+                                                    <option value="WITHDRAWN">Rút lui (WITHDRAWN)</option>
+                                                    <option value="DISQUALIFIED">Bị loại (DISQUALIFIED)</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label">Lý do (bắt buộc)</label>
+                                                <textarea name="reason" class="form-control" rows="3" maxlength="1000" required></textarea>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                                            <button type="submit" class="btn btn-danger">Xác nhận loại</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

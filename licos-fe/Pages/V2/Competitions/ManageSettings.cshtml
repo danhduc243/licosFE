@@ -1,0 +1,187 @@
+@page "/V2/Competitions/Manage/{id:guid}/Settings"
+@model licos_fe.Pages.V2.Competitions.ManageSettingsModel
+@using licos_fe.Utilities
+@{
+    ViewData["Title"] = "LICOS - Cài đặt cuộc thi";
+    ViewData["RoleBadge"] = "ORGANIZER";
+    ViewData["ActivePage"] = "CompetitionsIndex";
+
+    ViewData["OrganizerJudgeCandidates"] = Model.OrganizerJudgeCandidates;
+    ViewData["IsParticipationModeEditable"] = Model.IsParticipationModeEditable;
+
+    var competition = Model.Competition;
+    var statusCode = competition?.StatusCode ?? "UNKNOWN";
+    var statusClass = statusCode switch
+    {
+        "DRAFT" => "text-bg-warning",
+        "PENDING_MENTOR_REVIEW" => "text-bg-info",
+        "REGISTRATION_OPEN" => "text-bg-success",
+        "SUBMISSION_OPEN" => "text-bg-primary",
+        "AWARDED" => "text-bg-success",
+        "CANCELLED" => "text-bg-danger",
+        "CLOSED" => "text-bg-secondary",
+        _ => "text-bg-light"
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-org-competition.css" asp-append-version="true" />
+}
+
+@if (competition is null)
+{
+    <div class="alert alert-warning">Không tìm thấy cuộc thi.</div>
+}
+else
+{
+    <div class="v2-org-shell">
+        @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+        {
+            <div class="alert alert-success">@Model.FlashSuccess</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+        {
+            <div class="alert alert-warning">@Model.FlashError</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(competition.MentorReviewNote) || !string.IsNullOrWhiteSpace(competition.PauseReason))
+        {
+            <div class="alert alert-warning v2-org-mentor-feedback-card">
+                <h6 class="fw-bold mb-2">Phản hồi từ mentor</h6>
+                @if (!string.IsNullOrWhiteSpace(competition.MentorReviewNote))
+                {
+                    <div class="mb-2">
+                        <div class="v2-org-feedback-label">Lý do mentor từ chối / phản hồi mentor</div>
+                        <div class="v2-org-preline">@competition.MentorReviewNote</div>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(competition.PauseReason))
+                {
+                    <div>
+                        <div class="v2-org-feedback-label">Ghi chú tạm dừng</div>
+                        <div class="v2-org-preline">@competition.PauseReason</div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="v2-org-page-title d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1">
+                        <li class="breadcrumb-item"><a asp-page="/V2/Organizer/Dashboard">Bảng điều khiển</a></li>
+                        <li class="breadcrumb-item"><a asp-page="/V2/Competitions/Manage" asp-route-id="@competition.CompetitionId">Quản lý</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Cài đặt</li>
+                    </ol>
+                </nav>
+                <h2 class="mb-1">@competition.Title</h2>
+                <p class="text-muted mb-0">
+                    Mã cuộc thi: <strong>@competition.CompetitionCode</strong>
+                    · Cập nhật: @TimeZoneDateTimeHelper.Format(competition.UpdatedAt, Model.UserTimeZoneId)
+                    · Múi giờ: @Model.UserTimeZoneId
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge @statusClass px-3 py-2">@CompetitionLocalizationHelper.TranslateStatus(statusCode)</span>
+                <a asp-page="/V2/Competitions/Manage" asp-route-id="@competition.CompetitionId" class="btn btn-outline-secondary">Về trang quản lý</a>
+            </div>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" data-org-v2-form="true">
+            <div class="v2-org-card mb-4">
+                <div class="v2-org-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Banner</h5>
+                    <small class="text-muted">Chỉ hỗ trợ chỉnh sửa trong trạng thái Bản nháp. Hệ thống sẽ kiểm tra xung đột (A12).</small>
+                </div>
+                <div class="v2-org-card-body">
+                    <div class="v2-org-banner-zone">
+                        <div class="v2-org-banner-icon">
+                            <i class="bi bi-image"></i>
+                        </div>
+                        <h6 class="mb-1">Tải banner mới (PNG/JPEG)</h6>
+                        <p class="text-muted small mb-3">Preview hiển thị ngay khi chọn tệp và được giữ lại sau khi lưu.</p>
+
+                        <div class="row g-3 align-items-start">
+                            <div class="col-lg-8">
+                                <input asp-for="BannerFile"
+                                       type="file"
+                                       class="form-control"
+                                       accept="image/png,image/jpeg"
+                                       data-org-banner-input />
+                                <span class="form-text">Chỉ hỗ trợ PNG/JPEG, tối đa 2MB.</span>
+                                <span asp-validation-for="BannerFile" class="text-danger d-block mt-2" data-org-banner-error></span>
+                                <div class="small text-muted mt-2" data-org-banner-file-name>
+                                    @(string.IsNullOrWhiteSpace(Model.CurrentBannerPreviewUrl) ? "Chưa chọn tệp banner." : "Đang dùng banner hiện tại.")
+                                </div>
+
+                                    @if (Model.Input.BannerId.HasValue)
+                                    {
+                                        <div class="alert alert-info py-2 mb-0">`BannerId` hiện tại: @Model.Input.BannerId</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="v2-org-banner-empty-note mb-0">Chưa chọn banner.</div>
+                                    }
+                            </div>
+
+                            <div class="col-lg-4">
+                                <div class="v2-org-banner-preview-panel">
+                                    <img src="@Model.CurrentBannerPreviewUrl"
+                                         alt="Xem trước banner"
+                                         class="v2-org-banner-preview-img @(string.IsNullOrWhiteSpace(Model.CurrentBannerPreviewUrl) ? "d-none" : string.Empty)"
+                                         data-org-banner-preview-image
+                                         data-org-banner-server-src="@Model.CurrentBannerPreviewUrl" />
+                                    <div class="v2-org-banner-preview-empty @(string.IsNullOrWhiteSpace(Model.CurrentBannerPreviewUrl) ? string.Empty : "d-none")"
+                                         data-org-banner-preview-empty>
+                                        Chưa có ảnh banner để hiển thị.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <partial name="_OrgV2CompetitionFields" for="Input" view-data="ViewData" />
+
+            <div class="v2-org-card mb-4">
+                <div class="v2-org-card-header">
+                    <h5 class="mb-0">Duyệt bởi Mentor</h5>
+                </div>
+                <div class="v2-org-card-body">
+                    <label asp-for="ActionNote" class="form-label">Ghi chú (tùy chọn)</label>
+                    <input asp-for="ActionNote" class="form-control" placeholder="Ghi chú tùy chọn cho yêu cầu mentor duyệt" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                <a asp-page="/V2/Competitions/Manage" asp-route-id="@competition.CompetitionId" class="btn btn-outline-secondary">Quay lại trang quản lý</a>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="submit" asp-page-handler="Save" class="btn btn-primary">Lưu cấu hình</button>
+                    <button type="submit"
+                            asp-page-handler="SubmitReview"
+                            class="btn btn-success"
+                            disabled="@(!Model.IsSubmitReviewEnabled)"
+                            title="@(Model.IsSubmitReviewEnabled ? null : Model.SubmitReviewHint)">
+                        Gửi yêu cầu mentor duyệt
+                    </button>
+                </div>
+            </div>
+            @if (!Model.IsSubmitReviewEnabled)
+            {
+                <small class="text-muted d-block text-end mb-4">@Model.SubmitReviewHint</small>
+            }
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/v2-org-competition.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,235 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+/* Base Typographical & Brand Classes */
+.font-display {
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.font-body {
+  font-family: 'Noto Sans', sans-serif;
+}
+
+.text-primary-blue {
+  color: #2b8cee !important;
+}
+
+.bg-primary-blue {
+  background-color: #2b8cee !important;
+}
+
+.border-primary-blue {
+  border-color: #2b8cee !important;
+}
+
+/* Status Banners - Premium UI */
+.status-banner-participating {
+  background-color: #ecfdf5;
+  border: 1px solid #10b981;
+  color: #064e3b;
+  box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.1);
+  transition: all 0.3s ease;
+}
+
+.status-banner-participating .icon {
+  color: #10b981;
+}
+
+.status-banner-participating:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.2);
+}
+
+.status-banner-draft {
+  background-color: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  box-shadow: 0 4px 6px -1px rgba(245, 158, 11, 0.1);
+  transition: all 0.3s ease;
+}
+
+.status-banner-draft .icon {
+  color: #f59e0b;
+}
+
+.status-banner-draft:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.2);
+}
+
+.status-banner-not-qualified {
+  background-color: #fff1f0;
+  border: 1px solid #ffa39e;
+  color: #cf1322;
+  box-shadow: 0 4px 6px -1px rgba(207, 19, 34, 0.1);
+  transition: all 0.3s ease;
+}
+
+.status-banner-not-qualified .icon {
+  color: #ff4d4f;
+}
+
+.status-banner-not-qualified:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(207, 19, 34, 0.2);
+}
+
+.status-banner-waitlisted {
+  background-color: #f0f9ff;
+  border: 1px solid #0ea5e9;
+  color: #0c4a6e;
+  box-shadow: 0 4px 6px -1px rgba(14, 165, 233, 0.1);
+  transition: all 0.3s ease;
+}
+
+.status-banner-waitlisted .icon {
+  color: #0ea5e9;
+}
+
+.status-banner-waitlisted:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(14, 165, 233, 0.2);
+}
+
+.avatar-lg {
+  width: 5rem;
+  height: 5rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  object-fit: cover;
+}
+
+/* Reusable Action Colors */
+.text-danger-custom {
+  color: #ef4444;
+}
+
+.border-danger-custom {
+  border-color: #ef4444;
+}
+
+.hover-bg-danger-light:hover {
+  background-color: rgba(239, 68, 68, 0.05);
+}
+
+.bg-success-custom {
+  background-color: #22c55e;
+}
+
+.hover-opacity-90:hover {
+  opacity: 0.9;
+}
+
+/* Custom Search Modal Buttons & Scrollbar */
+.bg-primary-dark {
+  background-color: #1a6bb8 !important;
+}
+
+/* Scrollbar styling */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 20px;
+}
+
+ /* Media Management Custom Styles */
+ .media-dropzone {
+     border-width: 2px;
+     border-style: dashed;
+     border-color: #dee2e6;
+     transition: all 0.2s ease-in-out;
+ }
+ .media-dropzone:hover {
+     background-color: #f8f9fa;
+     border-color: #2b8cee; /* match primary-blue */
+ }
+
+ /* Tab button simple hover classes for JS */
+ .hover-text-dark:hover {
+     color: #212529 !important;
+ }
+ .hover-text-primary-blue:hover {
+     color: #2b8cee !important;
+ }
+ .hover-border-primary-blue:hover {
+     border-color: #2b8cee !important;
+ }
+ .hover-bg-light:hover {
+     background-color: #f8f9fa !important;
+ }
+
+ /* Image Thumbnails */
+ .media-thumbnail-container {
+     transition: all 0.2s ease-in-out;
+ }
+ .media-thumbnail-overlay {
+     opacity: 0;
+ }
+ .media-delete-btn {
+     opacity: 0;
+     z-index: 10;
+ }
+ .media-thumbnail-container:hover .media-thumbnail-overlay {
+     opacity: 0.2;
+ }
+ .media-thumbnail-container:hover .media-delete-btn {
+     opacity: 1;
+ }
+
+ /* Reusable Transitions */
+ .transition-all {
+     transition: all 0.2s ease-in-out;
+ }
+ .transition-opacity {
+     transition: opacity 0.2s ease-in-out;
+ }
+
+
+ /* Specific utility for overlays to not intercept clicks meant for elements underneath */
+ .pointer-events-none {
+     pointer-events: none;
+ }
+ .cursor-pointer {
+     cursor: pointer;
+ }
+
+
+ /* Image Thumbnail Hover Darkening */
+ .media-thumbnail-img {
+     transition: transform 0.2s ease-in-out, filter 0.2s ease-in-out;
+ }
+ .media-thumbnail-container:hover .media-thumbnail-img {
+     filter: brightness(0.6);
+ }

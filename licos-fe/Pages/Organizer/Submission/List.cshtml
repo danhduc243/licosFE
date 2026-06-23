@@ -1,0 +1,559 @@
+﻿@page "{competitionId:guid}"
+@model licos_fe.Pages.Organizer.Submission.ListModel
+
+@{
+    ViewData["Title"] = "Submission Grading";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+}
+<link rel="stylesheet" href="~/css/submission-list.css" asp-append-version="true" />
+
+@{
+    var mode = (Model.EvaluationMode ?? "").Trim().ToUpper();
+    var isLikeOnly = mode == "LIKE_ONLY";
+}
+
+<!-- ── Header ── -->
+<div class="sl-header">
+    <div class="sl-breadcrumb">
+        <a asp-page="/Competitions/Browse">Cuộc thi</a>
+        <span class="sl-breadcrumb-sep">/</span>
+        <span class="sl-breadcrumb-current">Bài nộp</span>
+    </div>
+    <h1>Quản lý bài nộp</h1>
+    <p>Theo dõi, đánh giá và chấm điểm các bài dự thi của thí sinh.</p>
+</div>
+
+<!-- ── Alerts ── -->
+@if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span class="fw-medium">@Model.SuccessMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span class="fw-medium">@Model.ErrorMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- ── Stats ── -->
+@{
+    var totalCount = Model.Submissions?.Count() ?? 0;
+    var gradedCount = Model.Submissions?.Count(s => s.StatusCode == "GRADED") ?? 0;
+    var avgScore = Model.Submissions?.Where(s => s.CurrentScore != null)
+                          .Select(s => s.CurrentScore!.Value)
+                          .DefaultIfEmpty(0).Average().ToString("F1") ?? "-";
+}
+<div class="sl-stats">
+    <div class="sl-stat">
+        <div class="sl-stat-icon blue"><i class="bi bi-files"></i></div>
+        <div>
+            <div class="sl-stat-label">Tổng bài nộp</div>
+            <div class="sl-stat-val">@totalCount</div>
+        </div>
+    </div>
+    @if (!isLikeOnly)
+    {
+        <div class="sl-stat">
+            <div class="sl-stat-icon green"><i class="bi bi-clipboard-check-fill"></i></div>
+            <div>
+                <div class="sl-stat-label">Đã chấm</div>
+                <div class="sl-stat-val">@gradedCount</div>
+            </div>
+        </div>
+        <div class="sl-stat">
+            <div class="sl-stat-icon purple"><i class="bi bi-graph-up-arrow"></i></div>
+            <div>
+                <div class="sl-stat-label">Điểm trung bình</div>
+                <div class="sl-stat-val">@avgScore</div>
+            </div>
+        </div>
+        }
+</div>
+
+<!-- ── Toolbar ── -->
+<div class="sl-toolbar">
+    <h2>Danh sách bài nộp</h2>
+    <div class="sl-search">
+        @* <span class="sl-search-icon"><i class="bi bi-search"></i></span>
+        <input type="text"
+               name="keyword"
+               placeholder="Tìm kiếm theo tên thí sinh..."
+               value="@Request.Query["keyword"]" /> *@
+        @if (Model.IsCompetitionOwner)
+        {
+            <button id="btnSendReminder" class="sl-btn-reminder">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2M8 1.918l-.797.161A4 4 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4 4 0 0 0-3.203-3.92zM14.22 12c.223.447.481.801.78 1H1c.299-.199.557-.553.78-1C2.68 10.2 3 6.88 3 6a5 5 0 0 1 10 0c0 .88.32 4.2 1.22 6" />
+                </svg>
+                Nhắc giám khảo chưa chấm
+            </button>
+        }
+    </div>
+</div>
+
+<!-- ── Table ── -->
+<div class="sl-table-card">
+    @if (Model.Submissions == null || !Model.Submissions.Any())
+    {
+        <div class="sl-empty">
+            <i class="bi bi-inbox"></i>
+            Không có bài nộp nào
+        </div>
+    }
+    else
+    {
+        <div class="sl-table-scroll">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>Thí sinh</th>
+                        <th class="center">Trạng thái</th>
+                        <th class="center">Ngày nộp</th>
+                        <th class="center">Phiên bản</th>
+                        @if (!isLikeOnly)
+                        {
+                            <th class="center">Điểm</th>
+                            <th class="center">Tiến Trình</th>                        
+                        }
+                        <th class="center">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Submissions.Select((s, i) => new { s, i }))
+                    {
+                        var initials = string.Concat(item.s.OwnerName.Split(' ').Take(2).Select(w => w[0])).ToUpper();
+                        var colorClass = item.i % 3 == 0 ? "av-blue" : item.i % 3 == 1 ? "av-teal" : "av-coral";
+
+                        var (stClass, stText) = item.s.StatusCode switch
+                        {
+                            "GRADED" => ("st-graded", "Đã chấm"),                         
+                            "SUBMITTED" => ("st-submitted", "Đã nộp"),
+                            "DISQUALIFIED" => ("st-disqualified", "Bị loại"),
+                            "WITHDRAWN" => ("st-withdrawn", "Đã rút"),
+                            _ => ("st-unknown", "Không xác định")
+                        };
+
+                        var pct = item.s.CurrentScore ?? 0;
+                        var barCls = pct >= 85 ? "bar-high" : pct >= 70 ? "bar-mid" : "bar-low";
+
+                        var isBlocked = item.s.IsBlocked;
+
+                        <tr class="@(item.s.IsAssignedToJudge ? "" : "no-access-row")">
+                            <td>
+                                <div class="sl-owner">
+                                    <div class="sl-avatar @colorClass">@initials</div>
+                                    <div class="sl-name">@item.s.OwnerName</div>
+                                </div>
+                            </td>
+                            <td class="center">
+                                <span class="sl-status @stClass">
+                                    <span class="sl-dot"></span>@stText
+                                </span>
+                            </td>
+                            <td class="center">
+                                <span style="font-size:12px;color:var(--color-text-secondary);">
+                                    @(item.s.LatestSubmittedAt?.ToString("dd/MM/yyyy") ?? "—")
+                                </span>
+                            </td>
+                            <td class="center">
+                                <span class="sl-ver">@(item.s.LatestVersion ?? "—")</span>
+                            </td>
+                            @if (!isLikeOnly)
+                            {
+                                <td class="center">
+                                    <div class="sl-score-wrap" style="display:inline-block;">
+                                        <div>
+                                            <span class="sl-score-num">@pct.ToString("F2")</span>
+                                            <span class="sl-score-denom">/100</span>
+                                        </div>
+                                        <div class="sl-bar-bg">
+                                            <div class="sl-bar @barCls" style="width:@pct%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    @if (item.s.TotalJudgesRequired > 1)
+                                    {
+                                        var judgePct = (int)(item.s.TotalJudgesGraded * 100.0 / item.s.TotalJudgesRequired);
+                                        var barColor = judgePct >= 100 ? "#198754" : judgePct > 0 ? "#fd7e14" : "#dee2e6";
+
+                                        <div class="judge-progress"
+                                             style="cursor:pointer"
+                                             onclick="openJudgeModal('@item.s.SubmissionId')">
+
+                                            <div class="judge-progress-bar">
+                                                <div class="judge-progress-fill"
+                                                     style="width:@(judgePct)%; background:@barColor;">
+                                                </div>
+                                            </div>
+
+                                            <span class="text-muted">
+                                                @item.s.TotalJudgesGraded/@item.s.TotalJudgesRequired
+                                            </span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                                
+                            }
+                            @if (Model.EvaluationMode == "LIKE_ONLY")
+                            {
+                                <td class="center">
+                                    <a asp-page="/V2/Competitions/Voting"
+                                       asp-route-id="@Model.CompetitionId"
+                                       asp-route-submissionId="@item.s.SubmissionId"
+                                       class="sl-btn">
+                                        <i class="bi bi-hand-thumbs-up"></i> Xem Bình chọn
+                                    </a>
+                                </td>                 
+                            }
+                            else
+                            {
+                                <td class="center">
+                                    @if (item.s.IsBlocked)
+                                    {
+                                        <button class="sl-btn disabled-btn"
+                                                data-bs-toggle="tooltip"
+                                                title="Bài thi đã bị loại hoặc đội đã rút khỏi cuộc thi">
+                                            <i class="bi bi-ban"></i> Không thể chấm
+                                        </button>
+                                    }
+                                    else if (item.s.IsAssignedToJudge)
+                                    {                                  
+                                        <a asp-page="/Organizer/Submission/Grade"
+                                           asp-route-submissionId="@item.s.SubmissionId"
+                                           asp-route-competitionId="@Model.CompetitionId"
+                                           class="sl-btn">
+                                            <i class="bi bi-pencil-square"></i> Chấm điểm
+                                        </a>
+                                    }
+                                    else
+                                    {                                     
+                                        <button class="sl-btn disabled-btn"
+                                                data-bs-toggle="tooltip"
+                                                data-bs-placement="top"
+                                                title="Bạn không được chỉ định làm giám khảo">
+                                            <i class="bi bi-lock-fill"></i> Không có quyền
+                                        </button>
+                                    }
+
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal fade" id="judgeModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content judge-modal">
+
+            <!-- HEADER -->
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">
+                        <i class="bi bi-people-fill me-1"></i>
+                        Trạng thái chấm điểm của giám khảo
+                    </h5>
+                </div>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body" id="judgeModalBody">
+                <div class="empty-state">
+                    <i class="bi bi-hourglass-split"></i>
+                    <div>Đang tải dữ liệu...</div>
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer">
+                <button class="btn btn-light btn-sm" data-bs-dismiss="modal">
+                    Đóng
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+<!-- ── Footer / pagination ── -->
+<div class="sl-footer">
+    <span class="sl-total">
+        Hiển thị @Model.Submissions.Count() / @Model.Submissions.Count() bài nộp
+    </span>
+
+    @if (Model.TotalPages > 1)
+    {
+        <ul class="sl-pagination">
+            <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                <a class="page-link" href="@Url.Page("", null, new { competitionId = Model.CompetitionId, page = Model.CurrentPage - 1, pageSize = Model.PageSize })">
+                    <i class="bi bi-chevron-left" style="font-size:11px;"></i>
+                </a>
+            </li>
+            @for (int i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                    <a class="page-link" href="@Url.Page("", null, new { competitionId = Model.CompetitionId, page = i, pageSize = Model.PageSize })">@i</a>
+                </li>
+            }
+            <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" href="@Url.Page("", null, new { competitionId = Model.CompetitionId, page = Model.CurrentPage + 1, pageSize = Model.PageSize })">
+                    <i class="bi bi-chevron-right" style="font-size:11px;"></i>
+                </a>
+            </li>
+        </ul>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        const COMPETITION_ID = "@Model.CompetitionId";
+        const BASE_URL = (licosConfig.backendBaseUrl || "").replace(/\/$/, "");
+
+        async function openJudgeModal(submissionId) {
+            const modalBody = document.getElementById("judgeModalBody");
+
+            // 1. Show loading state
+            modalBody.innerHTML = `
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border spinner-border-sm me-2"></div>
+                    Đang tải dữ liệu...
+                </div>
+            `;
+
+            const url = `${BASE_URL}/api/score/submission/${submissionId}/judges`;
+
+            try {
+                const res = await fetch(url, {
+                    method: "GET",
+                    credentials: "include",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                // 2. HANDLE HTTP ERRORS (QUAN TRỌNG FIX 401/404)
+                if (!res.ok) {
+                    if (res.status === 401) {
+                        modalBody.innerHTML = `
+                            <div class="text-center text-danger py-4">
+                                <i class="bi bi-lock-fill"></i><br/>
+                                Bạn chưa đăng nhập hoặc hết phiên đăng nhập
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    if (res.status === 403) {
+                        modalBody.innerHTML = `
+                            <div class="text-center text-warning py-4">
+                                <i class="bi bi-shield-lock"></i><br/>
+                                Bạn không có quyền xem danh sách giám khảo
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    if (res.status === 404) {
+                        modalBody.innerHTML = `
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-search"></i><br/>
+                                Không tìm thấy dữ liệu
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    throw new Error(`HTTP Error: ${res.status}`);
+                }
+
+                const data = await res.json();
+
+                // 3. EMPTY CHECK
+                if (!data || data.length === 0) {
+                    modalBody.innerHTML = `
+                        <div class="text-center text-muted py-4">
+                            <i class="bi bi-inbox"></i><br/>
+                            Không có giám khảo nào
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 4. BUILD UI
+                let html = "";
+
+                data.forEach(j => {
+                    const initials = (j.fullName || "U")
+                        .split(" ")
+                        .map(x => x[0])
+                        .join("")
+                        .substring(0, 2)
+                        .toUpperCase();
+
+                    html += `
+                        <div class="judge-row">
+                            <div class="judge-info">
+                                <div class="judge-avatar">${initials}</div>
+                                <div class="judge-name">${j.fullName}</div>
+                            </div>
+
+                            <div class="judge-status ${j.isGraded ? "done" : "pending"}">
+                                ${j.isGraded ? "✔ Đã chấm" : "⏳ Chưa chấm"}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                modalBody.innerHTML = html;
+
+                // 5. SHOW MODAL
+                const modal = bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById("judgeModal")
+                );
+                modal.show();
+
+            } catch (err) {
+                console.error("openJudgeModal error:", err);
+
+                modalBody.innerHTML = `
+                    <div class="text-center text-danger py-4">
+                        <i class="bi bi-exclamation-triangle"></i><br/>
+                        Không tải được dữ liệu giám khảo
+                    </div>
+                `;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+            tooltipTriggerList.map(el => new bootstrap.Tooltip(el))
+        });
+
+
+        // Toast helper 
+        const reminderToastZone = (() => {
+            const el = document.createElement("div");
+            el.id = "reminderToastZone";
+            document.body.appendChild(el);
+            return el;
+        })();
+
+        function showReminderToast(type, message, duration = 4000) {
+            const icons = {
+                success: `<svg width="16" height="16" fill="none" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" stroke="#059669"/><path d="M5 8l2 2 4-4" stroke="#059669" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+                error:   `<svg width="16" height="16" fill="none" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" stroke="#dc2626"/><path d="M8 5v3.5M8 10.5v.5" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+                info:    `<svg width="16" height="16" fill="none" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" stroke="#2563eb"/><path d="M8 7v4M8 5.5v.5" stroke="#2563eb" stroke-width="1.4" stroke-linecap="round"/></svg>`
+            };
+            const toast = document.createElement("div");
+            toast.className = `r-toast ${type}`;
+            toast.innerHTML = `${icons[type] ?? icons.info}<span>${message}</span>`;
+            reminderToastZone.appendChild(toast);
+            setTimeout(() => {
+                toast.style.transition = "opacity .3s, transform .3s";
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(-8px)";
+                setTimeout(() => toast.remove(), 320);
+            }, duration);
+        }
+
+        // Confirm modal
+        function showReminderConfirm(onConfirm) {
+            let overlay = document.getElementById("reminderConfirmOverlay");
+            if (!overlay) {
+                overlay = document.createElement("div");
+                overlay.id = "reminderConfirmOverlay";
+                overlay.className = "reminder-overlay";
+                overlay.innerHTML = `
+                    <div class="reminder-modal">
+                        <div class="rm-icon">🔔</div>
+                        <h6>Gửi nhắc nhở giám khảo?</h6>
+                        <p>Hệ thống sẽ gửi thông báo đến tất cả giám khảo chưa hoàn thành chấm điểm trong cuộc thi này.</p>
+                        <div class="rm-actions">
+                            <button class="rm-cancel" id="rmCancel">Hủy</button>
+                            <button class="rm-confirm" id="rmConfirm">Gửi nhắc nhở</button>
+                        </div>
+                    </div>`;
+                document.body.appendChild(overlay);
+                overlay.addEventListener("click", e => {
+                    if (e.target === overlay) overlay.classList.remove("active");
+                });
+            }
+            overlay.classList.add("active");
+            document.getElementById("rmCancel").onclick  = () => overlay.classList.remove("active");
+            document.getElementById("rmConfirm").onclick = () => {
+                overlay.classList.remove("active");
+                onConfirm();
+            };
+        }
+
+        // Main button 
+        document.addEventListener("DOMContentLoaded", function () {
+            const btn = document.getElementById("btnSendReminder");
+            if (!btn) return;
+
+            btn.addEventListener("click", () => {
+                showReminderConfirm(async () => {
+                    btn.disabled = true;
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm" style="width:13px;height:13px;border-width:2px;"></span> Đang gửi...`;
+
+                    try {
+                        const res = await fetch(
+                            `${BASE_URL}/api/notification/judge-reminder/${COMPETITION_ID}`,
+                            { method: "POST", credentials: "include", headers: { "Accept": "application/json" } }
+                        );
+
+                        let data = {};
+                        try { data = await res.json(); } catch (_) {}
+
+                        if (!res.ok) {
+                            const msg = data.message
+                                || (res.status === 401 ? "Phiên đăng nhập hết hạn, vui lòng đăng nhập lại."
+                                  : res.status === 403 ? "Bạn không có quyền thực hiện thao tác này."
+                                  : `Lỗi máy chủ (${res.status}), vui lòng thử lại.`);
+                            showReminderToast("error", msg);
+                            return;
+                        }
+
+                        if (data.isNoPending) {
+                            showReminderToast("info", data.message || "Tất cả giám khảo đã hoàn thành chấm điểm");
+                        } else {
+                            showReminderToast("success", data.message || "Đã gửi nhắc nhở thành công!");
+                        }
+
+                    } catch (err) {
+                        console.error("send reminder error:", err);
+                        showReminderToast("error", "Không thể kết nối đến máy chủ. Kiểm tra mạng và thử lại.");
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16"><path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2M8 1.918l-.797.161A4 4 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4 4 0 0 0-3.203-3.92zM14.22 12c.223.447.481.801.78 1H1c.299-.199.557-.553.78-1C2.68 10.2 3 6.88 3 6a5 5 0 0 1 10 0c0 .88.32 4.2 1.22 6"/></svg> Nhắc giám khảo chưa chấm`;
+                    }
+                });
+            });
+        });
+
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.classList.remove('show');
+                el.classList.add('hide');
+            });
+        }, 5000);
+    </script>
+}

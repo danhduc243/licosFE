@@ -1,0 +1,87 @@
+@page
+@model licos_fe.Pages.Public.News.IndexModel
+@{
+    ViewData["Title"] = "Tin Tức & Bài Viết";
+    Layout = "_PublicLayout";
+}
+
+@section Styles {
+    <style>
+        .post-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .post-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+    </style>
+}
+
+@section DashboardHeader {
+    <div class="mb-5">
+        <h2 class="fw-bold mb-2">Tất Cả Tin Tức & Bài Viết</h2>
+        <p class="text-muted">Cập nhật các thông báo, sự kiện và tin tức mới nhất.</p>
+    </div>
+}
+
+<div class="row g-4">
+    @if (Model.Posts.Any())
+    {
+        @foreach (var post in Model.Posts)
+        {
+            var imgUrl = string.IsNullOrWhiteSpace(post.CoverMediaUrl) 
+                ? "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" 
+                : post.CoverMediaUrl;
+
+            var authorName = string.IsNullOrWhiteSpace(post.CreatedByUserName) 
+                ? "Admin" 
+                : post.CreatedByUserName;
+
+            var publishDate = (post.PublishedAt ?? post.CreatedAt).ToString("dd/MM/yyyy");
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card h-100 post-card rounded-4">
+                    <img src="@imgUrl" class="card-img-top rounded-top-4" alt="Ảnh bìa" style="height: 200px; object-fit: cover;">
+                    <div class="card-body d-flex flex-column">
+                        <span class="badge bg-primary w-25 mb-2">Bài Viết</span>
+                        <h5 class="card-title fw-bold">@post.Title</h5>
+                        <p class="card-text text-muted small"><i class="bi bi-calendar3 me-1"></i> @publishDate • bởi @authorName</p>
+                        <p class="card-text flex-grow-1">@(string.IsNullOrWhiteSpace(post.Excerpt) ? "Đọc thêm chi tiết về bài viết này." : post.Excerpt)</p>
+                    </div>
+                    <div class="card-footer bg-white border-top-0 pb-3 rounded-bottom-4">
+                        <a asp-page="/Public/News/Post" asp-route-id="@post.PublicPostId" class="btn btn-outline-primary w-100 rounded-pill text-decoration-none">Đọc Bài Viết</a>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="col-12 text-center text-muted py-5">
+            <i class="bi bi-journal-x display-4 mb-3 d-block opacity-25"></i>
+            <p>Hiện tại chưa có bài viết nào.</p>
+        </div>
+    }
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Page navigation" class="mt-5">
+        <ul class="pagination justify-content-center">
+            <li class="page-item @(Model.PageIndex == 1 ? "disabled" : "")">
+                <a class="page-link" asp-page="./Index" asp-route-pageIndex="@(Model.PageIndex - 1)">Trang trước</a>
+            </li>
+            @for (int i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(Model.PageIndex == i ? "active" : "")">
+                    <a class="page-link" asp-page="./Index" asp-route-pageIndex="@i">@i</a>
+                </li>
+            }
+            <li class="page-item @(Model.PageIndex == Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-page="./Index" asp-route-pageIndex="@(Model.PageIndex + 1)">Trang sau</a>
+            </li>
+        </ul>
+    </nav>
+}

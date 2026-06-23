@@ -1,0 +1,142 @@
+@page
+@model licos_fe.Pages.V2.Competitions.CreateModel
+@{
+    ViewData["Title"] = "LICOS - Tạo cuộc thi mới";
+    ViewData["RoleBadge"] = "ORGANIZER";
+    ViewData["ActivePage"] = "CompetitionsCreate";
+
+    ViewData["OrganizerJudgeCandidates"] = Model.OrganizerJudgeCandidates;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/v2-org-competition.css" asp-append-version="true" />
+}
+
+<div class="v2-org-shell">
+    @if (!string.IsNullOrWhiteSpace(Model.FlashSuccess))
+    {
+        <div class="alert alert-success">@Model.FlashSuccess</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.FlashError))
+    {
+        <div class="alert alert-warning">@Model.FlashError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    <div class="v2-org-page-title d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h2 class="mb-1">Tạo Cuộc Thi Mới</h2>
+            <p class="text-muted mb-0">
+                Biểu mẫu theo SC-23, tuân thủ đầy đủ UC-ORG-01. Múi giờ hiện tại: @Model.UserTimeZoneId
+            </p>
+        </div>
+        <a asp-page="/V2/Competitions/List" class="btn btn-outline-secondary">Quay lại danh sách</a>
+    </div>
+
+    <div class="v2-org-stepper mb-4">
+        <div class="v2-org-step is-active">
+            <span class="dot">1</span>
+            <span class="label">Thông tin cơ bản</span>
+        </div>
+        <div class="line"></div>
+        <div class="v2-org-step">
+            <span class="dot">2</span>
+            <span class="label">Cài đặt & thể lệ</span>
+        </div>
+        <div class="line"></div>
+        <div class="v2-org-step">
+            <span class="dot">3</span>
+            <span class="label">Lịch trình</span>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate data-org-v2-form="true" data-org-create-page="true">
+        <div class="v2-org-card mb-4">
+            <div class="v2-org-card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Banner cuộc thi</h5>
+                <small class="text-muted">`BannerId` có thể trống khi lưu nháp, nhưng bắt buộc khi gửi yêu cầu mentor duyệt.</small>
+            </div>
+            <div class="v2-org-card-body">
+                <div class="v2-org-banner-zone">
+                    <div class="v2-org-banner-icon">
+                        <i class="bi bi-image"></i>
+                    </div>
+
+                    <h6 class="mb-1">Tải ảnh banner (PNG/JPEG)</h6>
+                    <p class="text-muted small mb-3">Kích thước tối đa 2MB. Ảnh sẽ được upload qua media pipeline.</p>
+
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-8">
+                            <input asp-for="BannerFile"
+                                   type="file"
+                                   class="form-control"
+                                   accept="image/png,image/jpeg"
+                                   data-org-banner-input />
+                            <span class="form-text">Chỉ hỗ trợ PNG/JPEG, tối đa 2MB.</span>
+                            <span asp-validation-for="BannerFile" class="text-danger d-block mt-2" data-org-banner-error></span>
+                            <div class="small text-muted mt-2" data-org-banner-file-name>Chưa chọn tệp banner.</div>
+
+                            <div class="mt-3">
+                                @if (Model.Input.BannerId.HasValue)
+                                {
+                                    <div class="alert alert-info py-2 mb-0">
+                                        BannerId hiện tại: <code>@Model.Input.BannerId</code>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="v2-org-banner-empty-note mb-0">
+                                        Chưa có BannerId. Bạn vẫn có thể lưu nháp.
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <div class="v2-org-banner-preview-panel">
+                                <img src=""
+                                     alt="Xem trước banner"
+                                     class="v2-org-banner-preview-img d-none"
+                                     data-org-banner-preview-image
+                                     data-org-banner-server-src="" />
+                                <div class="v2-org-banner-preview-empty"
+                                     data-org-banner-preview-empty>
+                                    Chưa có ảnh banner để hiển thị.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <partial name="_OrgV2CreateCompetitionFields" for="Input" view-data="ViewData" />
+
+        <div class="v2-org-action-note">
+            <strong>Lưu ý:</strong> Cả <em>Lưu nháp</em> và <em>Tạo + Gửi yêu cầu mentor duyệt</em> đều bắt buộc lịch trình hợp lệ.
+            Riêng luồng gửi review bắt buộc có `BannerId` hợp lệ.
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 mb-2 flex-wrap gap-2">
+            <a asp-page="/V2/Competitions/List" class="btn btn-outline-secondary">Hủy</a>
+            <div class="d-flex gap-2">
+                <button type="submit" asp-page-handler="SaveDraft" class="btn btn-primary" data-org-submit-action="save-draft">
+                    Lưu nháp
+                </button>
+                <button type="submit" asp-page-handler="CreateAndSubmitReview" class="btn btn-success" data-org-submit-action="submit-review">
+                    Tạo + Gửi yêu cầu mentor duyệt
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/v2-org-competition.js" asp-append-version="true"></script>
+}

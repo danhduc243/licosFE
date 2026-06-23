@@ -1,0 +1,1311 @@
+﻿@page "{competitionId:guid}"
+@model licos_fe.Pages.Organizer.Finalization.CompetitionFinalizationModel
+
+@{
+    ViewData["Title"] = "Hoàn tất cuộc thi";
+    ViewData["RoleBadge"] = "Organizer";
+    ViewData["RoleBadgeColor"] = "primary";
+    ViewData["RoleBadgeIcon"] = "bi-briefcase-fill";
+
+    var data = Model?.Data;
+    var mode = data?.Competition?.EvaluationModeCode;
+
+    var useVoting = mode == "LIKE_ONLY" || mode == "WEIGHTED";
+    var useJudge = mode == "ORGANIZER_ONLY" || mode == "WEIGHTED";
+
+    var colCount = 2;
+    if (useJudge) colCount++;
+    if (useVoting) colCount++;
+
+    var isLocked = data?.Competition?.StatusCode == "CLOSED";
+
+    var canFinalize = data?.Finalization?.CanFinalize ?? false;
+    var hasBlocking = data?.Finalization?.BlockingReasons?.Any() ?? false;
+
+    var totalSubs = data?.Submission?.TotalSubmissions ?? 0;
+    var gradedCount = data?.Scoring?.GradedSubmissions ?? 0;
+    var ungradedCnt = data?.Scoring?.UngradedSubmissions ?? 0;
+
+    var gradePct = data?.Scoring?.CompletionRate ?? 0;
+
+    var isPublished = data?.Result?.IsPublished ?? false;
+
+    var timeline = data?.Timeline;
+    var now = DateTime.UtcNow;
+
+    var submissionClose = timeline?.SubmissionCloseAt;
+    var votingClose = timeline?.VotingCloseAt;
+    var resultsPublished = timeline?.ResultsPublishedAt;
+    var appealClose = timeline?.AppealCloseAt;
+    var awardedAt = timeline?.AwardedAt;
+
+    var s1 = submissionClose.HasValue && submissionClose <= now;
+    var s2 = votingClose.HasValue && votingClose <= now;
+    var s3 = resultsPublished.HasValue;
+    var s4 = awardedAt.HasValue;
+    var s5 = isLocked;
+}
+
+@section Styles {
+    <style>
+        /* ─────────────────────────────────
+                           HEADER
+         ───────────────────────────────── */
+        .fn-header {
+            background: linear-gradient(135deg, #0f2744 0%, #0c3b6b 60%, #0f4d8a 100%);
+            border-radius: 14px;
+            padding: 2rem 2rem 1.75rem;
+            margin-bottom: 1.75rem;
+            color: #fff;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .fn-header-left {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .fn-breadcrumb {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 0.6rem;
+        }
+
+            .fn-breadcrumb a {
+                color: rgba(255,255,255,0.5);
+                text-decoration: none;
+            }
+
+                .fn-breadcrumb a:hover {
+                    color: rgba(255,255,255,0.85);
+                }
+
+        .fn-breadcrumb-sep {
+            margin: 0 6px;
+            opacity: 0.4;
+        }
+
+        .fn-header-title {
+            font-size: 22px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .fn-header-sub {
+            font-size: 13px;
+            color: rgba(255,255,255,0.55);
+            margin-bottom: 12px;
+        }
+
+        .fn-header-badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .fn-h-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 500;
+            padding: 4px 11px;
+            border-radius: 99px;
+        }
+
+            .fn-h-badge.code {
+                background: rgba(255,255,255,0.12);
+                color: rgba(255,255,255,0.85);
+                border: 0.5px solid rgba(255,255,255,0.2);
+            }
+
+            .fn-h-badge.status {
+                background: #faeeda;
+                color: #633806;
+            }
+
+            .fn-h-badge.locked {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+        .fn-header-right {
+            flex-shrink: 0;
+            text-align: right;
+            padding-top: 4px;
+        }
+
+        .fn-header-action-hint {
+            font-size: 12px;
+            color: rgba(255,255,255,0.45);
+            margin-top: 8px;
+        }
+
+        /* ─────────────────────────────────
+           SUMMARY STATS GRID
+        ───────────────────────────────── */
+        .fn-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--col-count, 3), minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 1.25rem;
+        }
+
+        .fn-stat-card {
+            background: var(--color-background-primary);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            border-radius: 12px;
+            padding: 1rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .fn-stat-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+        }
+
+        .fn-stat-body {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .fn-stat-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+            .fn-stat-icon svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            .fn-stat-icon.blue {
+                background: #E6F1FB;
+            }
+
+                .fn-stat-icon.blue svg {
+                    stroke: #185FA5;
+                }
+
+            .fn-stat-icon.green {
+                background: #EAF3DE;
+            }
+
+                .fn-stat-icon.green svg {
+                    stroke: #3B6D11;
+                }
+
+            .fn-stat-icon.purple {
+                background: #EEEDFE;
+            }
+
+                .fn-stat-icon.purple svg {
+                    stroke: #534AB7;
+                }
+
+            .fn-stat-icon.amber {
+                background: #FAEEDA;
+            }
+
+                .fn-stat-icon.amber svg {
+                    stroke: #854F0B;
+                }
+
+        .fn-stat-label {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            font-weight: 400;
+        }
+
+        .fn-stat-main {
+            font-size: 24px;
+            font-weight: 500;
+            color: var(--color-text-primary);
+            line-height: 1.1;
+        }
+
+        .fn-stat-divider {
+            width: 100%;
+            height: 0.5px;
+            background: var(--color-border-tertiary);
+        }
+
+        .fn-stat-pill {
+            display: inline-flex;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 500;
+            padding: 3px 8px;
+            border-radius: 99px;
+            background: var(--color-background-secondary);
+            color: var(--color-text-secondary);
+            width: fit-content;
+        }
+
+            .fn-stat-pill.green {
+                background: #EAF3DE;
+                color: #3B6D11;
+            }
+
+            .fn-stat-pill.amber {
+                background: #FAEEDA;
+                color: #854F0B;
+            }
+
+            .fn-stat-pill.blue {
+                background: #E6F1FB;
+                color: #185FA5;
+            }
+        /* ─────────────────────────────────
+         MIDDLE ROW: Timeline + Checklist
+         ───────────────────────────────── */
+        .fn-mid-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 1.25rem;
+        }
+
+        /* ── Cards ── */
+        .fn-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .fn-card-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: 1rem;
+        }
+
+        /* ── Info rows ── */
+        .fn-info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 0.5px solid rgba(0,0,0,0.06);
+            font-size: 13px;
+        }
+
+            .fn-info-row:last-child {
+                border-bottom: none;
+            }
+
+        .fn-info-label {
+            color: #6b7280;
+        }
+
+        .fn-info-val {
+            font-weight: 500;
+            color: #111;
+        }
+
+            .fn-info-val.blue {
+                color: #185fa5;
+            }
+
+            .fn-info-val.green {
+                color: #3b6d11;
+            }
+
+            .fn-info-val.red {
+                color: #a32d2d;
+            }
+
+            .fn-info-val.amber {
+                color: #854f0b;
+            }
+
+        /* Timeline */
+        .fn-timeline {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .fn-tl-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 0;
+            position: relative;
+        }
+
+            .fn-tl-item:not(:last-child)::after {
+                content: '';
+                position: absolute;
+                left: 10px;
+                top: 30px;
+                width: 1px;
+                height: calc(100% - 6px);
+                background: var(--color-border-tertiary);
+            }
+
+        .fn-tl-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            position: relative;
+            z-index: 1;
+            border: 0.5px solid var(--color-border-tertiary);
+            background: var(--color-background-secondary);
+            color: var(--color-text-secondary);
+        }
+
+        .fn-tl-item.done .fn-tl-dot {
+            background: #eaf3de;
+            color: #3b6d11;
+            border-color: rgba(59,109,17,0.3);
+        }
+
+        .fn-tl-item.active .fn-tl-dot {
+            background: #e6f1fb;
+            color: #185fa5;
+            border-color: rgba(24,95,165,0.3);
+        }
+
+        .fn-tl-item.pending .fn-tl-dot {
+            opacity: 0.5;
+        }
+
+        .fn-tl-item.na .fn-tl-dot {
+            opacity: 0.35;
+        }
+
+        .fn-tl-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-text-primary);
+            margin-bottom: 2px;
+        }
+
+        .fn-tl-item.pending .fn-tl-title,
+        .fn-tl-item.na .fn-tl-title {
+            color: var(--color-text-secondary);
+        }
+
+        .fn-tl-desc {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+        }
+
+        /* Checklist */
+        .fn-check-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 0.5px solid var(--color-border-tertiary);
+            font-size: 13px;
+        }
+
+            .fn-check-item:last-child {
+                border-bottom: none;
+            }
+
+        .fn-check-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 11px;
+        }
+
+            .fn-check-icon.ok {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+            .fn-check-icon.fail {
+                background: #fcebeb;
+                color: #a32d2d;
+            }
+
+            .fn-check-icon.na {
+                background: var(--color-background-secondary);
+                color: var(--color-text-secondary);
+            }
+
+        .fn-check-label {
+            flex: 1;
+            color: var(--color-text-primary);
+        }
+
+        .fn-check-status {
+            font-size: 11px;
+            font-weight: 500;
+            padding: 2px 9px;
+            border-radius: 99px;
+        }
+
+            .fn-check-status.ok {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+            .fn-check-status.fail {
+                background: #fcebeb;
+                color: #a32d2d;
+            }
+
+            .fn-check-status.na {
+                background: var(--color-background-secondary);
+                color: var(--color-text-secondary);
+            }
+
+        /* ─────────────────────────────────
+                   BLOCKING REASONS
+         ───────────────────────────────── */
+        .fn-blocking-card {
+            background: #fef9f9;
+            border: 0.5px solid rgba(163,45,45,0.25);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .fn-blocking-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #a32d2d;
+            margin-bottom: 12px;
+        }
+
+        .fn-blocking-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 0;
+            border-bottom: 0.5px solid rgba(163,45,45,0.1);
+            font-size: 13px;
+            color: #7f1d1d;
+        }
+
+            .fn-blocking-item:last-child {
+                border-bottom: none;
+            }
+
+            .fn-blocking-item i {
+                font-size: 12px;
+                color: #a32d2d;
+                flex-shrink: 0;
+            }
+
+        /* ─────────────────────────────────
+                    WARNING BOX
+         ───────────────────────────────── */
+        .fn-warning-card {
+            background: #fef2f2;
+            border: 0.5px solid rgba(163,45,45,0.2);
+            border-left: 3px solid #a32d2d;
+            border-radius: 0 12px 12px 0;
+            padding: 1.25rem 1.25rem 1.25rem 1.5rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+        }
+
+        .fn-warning-icon-wrap {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #fcebeb;
+            color: #a32d2d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .fn-warning-body {
+            flex: 1;
+        }
+
+        .fn-warning-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #7f1d1d;
+            margin-bottom: 8px;
+        }
+
+        .fn-warning-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+
+            .fn-warning-list li {
+                font-size: 13px;
+                color: #991b1b;
+                display: flex;
+                align-items: center;
+                gap: 7px;
+            }
+
+                .fn-warning-list li::before {
+                    content: '';
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 50%;
+                    background: #a32d2d;
+                    flex-shrink: 0;
+                }
+
+        /* ── Action card ── */
+        .fn-action-card {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 1.75rem;
+            text-align: center;
+        }
+
+            .fn-action-card.ready {
+                border-color: rgba(59,109,17,0.35);
+                background: #f9fdf6;
+            }
+
+            .fn-action-card.not-ready {
+                border-color: rgba(0,0,0,0.08);
+                background: #fafafa;
+            }
+
+        .fn-action-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            margin: 0 auto 1rem;
+        }
+
+            .fn-action-icon.green {
+                background: #eaf3de;
+                color: #3b6d11;
+            }
+
+            .fn-action-icon.gray {
+                background: #f1efea;
+                color: #888780;
+            }
+
+        .fn-action-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #111;
+            margin-bottom: 6px;
+        }
+
+        .fn-action-desc {
+            font-size: 13px;
+            color: #6b7280;
+            margin-bottom: 1.25rem;
+            max-width: 380px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .fn-btn-finalize {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            background: #1a6b3c;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 28px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-finalize:hover:not(:disabled) {
+                background: #155730;
+            }
+
+            .fn-btn-finalize:disabled {
+                background: #d1d5db;
+                color: #9ca3af;
+                cursor: not-allowed;
+            }
+
+        /* ── Modal ── */
+        .fn-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 1040;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+            .fn-modal-backdrop.open {
+                display: flex;
+            }
+
+        .fn-modal {
+            background: #fff;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 480px;
+            overflow: hidden;
+        }
+
+        .fn-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.25rem;
+            border-bottom: 0.5px solid rgba(0,0,0,0.08);
+        }
+
+            .fn-modal-header h3 {
+                font-size: 15px;
+                font-weight: 500;
+                color: #111;
+                margin: 0;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+        .fn-modal-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #6b7280;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+            .fn-modal-close:hover {
+                background: #f3f4f6;
+            }
+
+        .fn-modal-body {
+            padding: 1.25rem;
+        }
+
+        .fn-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 1rem 1.25rem;
+            border-top: 0.5px solid rgba(0,0,0,0.08);
+        }
+
+        .fn-warn-box {
+            background: #fef2f2;
+            border: 0.5px solid rgba(163,45,45,0.25);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #7f1d1d;
+        }
+
+        .fn-warn-label {
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: #a32d2d;
+            margin-bottom: 4px;
+        }
+
+        .fn-confirm-text {
+            font-size: 13px;
+            color: #374151;
+            line-height: 1.6;
+        }
+
+        .fn-btn-cancel {
+            font-size: 13px;
+            color: #6b7280;
+            background: #f3f4f6;
+            border: 0.5px solid rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 8px 18px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-cancel:hover {
+                background: #e5e7eb;
+            }
+
+        .fn-btn-confirm {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #fff;
+            background: #a32d2d;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 20px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .fn-btn-confirm:hover {
+                background: #7f1d1d;
+            }
+
+        @@media (max-width: 640px) {
+            .fn-grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+        /* Alert */
+        .fade-in-alert {
+            animation: fadeSlideIn .35s ease-out;
+        }
+
+        @@keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        @@media (max-width: 640px) {
+            .sl-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .sl-toolbar {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+        }
+
+        .fn-status-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4338ca;
+            font-weight: 500;
+        }
+
+        .fn-stat-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+
+            .fn-stat-note i {
+                font-size: 12px;
+                color: #9ca3af;
+                margin-top: 2px;
+                flex-shrink: 0;
+            }
+
+            .fn-stat-note span {
+                flex: 1;
+            }
+
+    </style>
+}
+
+
+<!-- HEADER -->
+<div class="fn-header">
+    <div class="fn-header-left">
+        <div class="fn-breadcrumb">
+            <a asp-page="/Competitions/Browse">Cuộc thi</a>
+            <span class="fn-breadcrumb-sep">/</span>
+            <span>Hoàn tất cuộc thi</span>
+        </div>
+
+        <h1>Hoàn tất cuộc thi</h1>
+        <p>Xem lại thông tin và hoàn tất cuộc thi khi tất cả điều kiện đã sẵn sàng</p>
+    </div>
+</div>
+<!-- ── Alerts ── -->
+@if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span class="fw-medium">@Model.SuccessMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show fade-in-alert d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span class="fw-medium">@Model.ErrorMessage</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+    <!-- STATS -->
+
+<div class="fn-stats-grid" style="--col-count: @colCount">
+    <div class="fn-stat-card">
+        <div class="fn-stat-top">
+            <div class="fn-stat-body">
+                <div class="fn-stat-label">Tổng bài nộp</div>
+                <div class="fn-stat-main">@totalSubs</div>
+            </div>
+            <div class="fn-stat-icon blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12h6M9 16h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+                </svg>
+            </div>
+        </div>
+        <div class="fn-stat-divider"></div>
+        <div class="fn-stat-pill amber">
+            @if (ungradedCnt > 0)
+            {
+                <span>@ungradedCnt chưa chấm</span>
+            }
+            else
+            {
+                <span>Đã chấm tất cả bài hợp lệ</span>
+            }
+        </div>
+        @if (Model.Data.Submission.TotalSubmissions != Model.Data.Submission.ValidSubmissions)
+        {
+            <div class="fn-stat-note">
+                <i class="bi bi-info-circle"></i>
+                <span>
+                    @(Model.Data.Submission.TotalSubmissions - Model.Data.Submission.ValidSubmissions)
+                    bài không hợp lệ (bị rút hoặc loại) không được tính vào chấm điểm
+                </span>
+            </div>
+        }
+    </div>
+
+    @if (useJudge)
+    {
+        <div class="fn-stat-card">
+            <div class="fn-stat-top">
+                <div class="fn-stat-body">
+                    <div class="fn-stat-label">Đã chấm</div>
+                    <div class="fn-stat-main">@gradedCount</div>
+                </div>
+                <div class="fn-stat-icon green">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                </div>
+            </div>
+            <div class="fn-stat-divider"></div>
+            <div class="fn-stat-pill green">@gradePct.ToString("0.##")% hoàn thành</div>
+        </div>
+    }
+
+    @if (useVoting)
+    {
+        <div class="fn-stat-card">
+            <div class="fn-stat-top">
+                <div class="fn-stat-body">
+                    <div class="fn-stat-label">Lượt vote</div>
+                    <div class="fn-stat-main">@Model.Data.Voting.TotalVotes</div>
+                </div>
+                <div class="fn-stat-icon purple">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z" />
+                        <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+                    </svg>
+                </div>
+            </div>
+            <div class="fn-stat-divider"></div>
+            <div class="fn-stat-pill">@Model.Data.Voting.UniqueVoters người bình chọn</div>
+        </div>
+    }
+
+    <div class="fn-stat-card">
+        <div class="fn-stat-top">
+            <div class="fn-stat-body">
+                <div class="fn-stat-label">Kết quả</div>
+                <div class="fn-stat-main" style="font-size: 18px; line-height: 1.3; margin-top: 2px">
+                    @(isPublished ? "Đã công bố" : "Chưa công bố")
+                </div>
+            </div>
+            <div class="fn-stat-icon amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="6" />
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                </svg>
+            </div>
+        </div>
+        <div class="fn-stat-divider"></div>
+    </div>
+
+</div>
+
+    <!-- COMPETITION INFO -->
+    <div class="fn-card">
+        <div class="fn-card-title">Thông tin cuộc thi</div>
+
+        <div class="fn-header-title">@Model.Data.Competition.Title</div>
+        <div class="fn-info-row">
+            <span class="fn-info-label">Trạng thái</span>
+            <span class="fn-status-badge">@Model.Data.Competition.StatusCode</span>
+        </div>
+         <div class="fn-info-row">
+            <span class="fn-info-label">Loại đánh giá</span>
+        <span class="fn-status-badge">@Model.Data.Competition.EvaluationModeCode</span>
+        </div>
+         <div class="fn-info-row">
+            <span class="fn-info-label">Chế độ tham gia</span>
+        <span class="fn-status-badge">@Model.Data.Competition.ParticipationModeCode</span>
+        </div>
+    </div>
+<!-- ── Timeline + Checklist ── -->
+<div class="fn-mid-row">
+
+    <!-- Timeline -->
+    <div class="fn-card">
+        <div class="fn-card-title">Tiến trình cuộc thi</div>
+        <div class="fn-timeline">
+
+            <div class="fn-tl-item @(s1 ? "done" : "active")">
+                <div class="fn-tl-dot"><i class="bi @(s1 ? "bi-check-lg" : "bi-circle")" style="font-size:10px;"></i></div>
+                <div>
+                    <div class="fn-tl-title">Đóng bài dự thi</div>
+                    <div class="fn-tl-desc">@Model.Data.Timeline.SubmissionCloseAt.ToString("dd/MM/yyyy HH:mm" ?? "N/A")</div>
+                </div>
+            </div>
+            @if (useVoting)
+            {
+                <div class="fn-tl-item @(s2 ? "done" : s1 ? "active" : "pending") @(!Model.Data.Timeline.VotingCloseAt.HasValue ? "na" : "")">
+                    <div class="fn-tl-dot"><i class="bi @(s2 ? "bi-check-lg" : "bi-circle")" style="font-size:10px;"></i></div>
+                    <div>
+                        <div class="fn-tl-title">Đóng bình chọn</div>
+                        <div class="fn-tl-desc">
+                            @(Model.Data.Timeline.VotingCloseAt.HasValue? Model.Data.Timeline.VotingCloseAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa thiết lập")
+                        </div>
+                    </div>
+                </div>
+            }
+            <div class="fn-tl-item @(s3 ? "done" : s2 ? "active" : "pending")">
+                <div class="fn-tl-dot"><i class="bi @(s3 ? "bi-check-lg" : "bi-circle")" style="font-size:10px;"></i></div>
+                <div>
+                    <div class="fn-tl-title">Công bố kết quả</div>
+                    <div class="fn-tl-desc">
+                        @(Model.Data.Timeline.ResultsPublishedAt.HasValue ? Model.Data.Timeline.ResultsPublishedAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa công bố")
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.Data.Timeline.AppealCloseAt.HasValue)
+            {
+                <div class="fn-tl-item @(Model.Data.Timeline.AppealCloseAt <= DateTime.UtcNow ? "done" : s3 ? "active" : "pending")">
+                    <div class="fn-tl-dot"><i class="bi @(Model.Data.Timeline.AppealCloseAt <= DateTime.UtcNow ? "bi-check-lg" : "bi-circle")" style="font-size:10px;"></i></div>
+                    <div>
+                        <div class="fn-tl-title">Hạn khiếu nại</div>
+                        <div class="fn-tl-desc">@Model.Data.Timeline.AppealCloseAt.Value.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                </div>
+            }
+            <div class="fn-tl-item @(s4 ? "done" : s3 ? "active" : "pending")">
+                <div class="fn-tl-dot">
+                    <i class="bi @(s4 ? "bi-check-lg" : "bi-circle")"></i>
+                </div>
+                <div>
+                    <div class="fn-tl-title">Trao giải</div>
+                    <div class="fn-tl-desc">
+                        @(awardedAt.HasValue ? awardedAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa trao giải")
+                    </div>
+                </div>
+            </div>
+
+            <div class="fn-tl-item @(s5 ? "done" : s3 ? "active" : "pending")">
+                <div class="fn-tl-dot"><i class="bi @(s5 ? "bi-lock-fill" : "bi-lock")" style="font-size:10px;"></i></div>
+                <div>
+                    <div class="fn-tl-title">Hoàn tất cuộc thi</div>
+                    <div class="fn-tl-desc">@(isLocked ? "Đã khóa kết quả" : "Chưa hoàn tất")</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Checklist -->
+    <div class="fn-card">
+        <div class="fn-card-title">Danh sách xác minh</div>
+
+        <div class="fn-check-item">
+            <div class="fn-check-icon @(s1 ? "ok" : "fail")">
+                <i class="bi @(s1 ? "bi-check-lg" : "bi-x-lg")" style="font-size:11px;"></i>
+            </div>
+            <span class="fn-check-label">Đã đóng nộp bài</span>
+            <span class="fn-check-status @(s1 ? "ok" : "fail")">@(s1 ? "Đạt" : "Chưa đạt")</span>
+        </div>
+
+        @if (useVoting)
+        {
+            <div class="fn-check-item">
+                <div class="fn-check-icon @(!Model.Data.Timeline.VotingCloseAt.HasValue ? "na" : s2 ? "ok" : "fail")">
+                    <i class="bi @(!Model.Data.Timeline.VotingCloseAt.HasValue ? "bi-dash" : s2 ? "bi-check-lg" : "bi-x-lg")" style="font-size:11px;"></i>
+                </div>
+                <span class="fn-check-label">Đã kết thúc bình chọn</span>
+                <span class="fn-check-status @(!Model.Data.Timeline.VotingCloseAt.HasValue ? "na" : s2 ? "ok" : "fail")">
+                    @(!Model.Data.Timeline.VotingCloseAt.HasValue ? "N/A" : s2 ? "Đạt" : "Chưa đạt")
+                </span>
+            </div>
+        }
+        @if (useJudge)
+        {
+            <div class="fn-check-item">
+                <div class="fn-check-icon @(gradePct == 100 ? "ok" : "fail")">
+                    <i class="bi @(gradePct == 100 ? "bi-check-lg" : "bi-x-lg")" style="font-size:11px;"></i>
+                </div>
+                <span class="fn-check-label">Đã hoàn thành chấm điểm</span>
+                <span class="fn-check-status @(gradePct == 100 ? "ok" : "fail")">
+                    @(gradePct == 100 ? "Đạt" : $"{gradePct}%")
+                </span>
+            </div>
+        }
+
+        <div class="fn-check-item">
+            <div class="fn-check-icon @(s3 ? "ok" : "fail")">
+                <i class="bi @(s3 ? "bi-check-lg" : "bi-x-lg")" style="font-size:11px;"></i>
+            </div>
+            <span class="fn-check-label">Đã công bố kết quả</span>
+            <span class="fn-check-status @(s3 ? "ok" : "fail")">@(s3 ? "Đạt" : "Chưa đạt")</span>
+        </div>
+
+        @if (Model.Data.Finalization.BlockingReasons != null && Model.Data.Finalization.BlockingReasons.Any())
+        {
+            <div class="fn-check-item">
+                <div class="fn-check-icon fail"><i class="bi bi-x-lg" style="font-size:11px;"></i></div>
+                <span class="fn-check-label">Các điều kiện bổ sung</span>
+                <span class="fn-check-status fail">@Model.Data.Finalization.BlockingReasons.Count() lỗi</span>
+            </div>
+        }
+        else if (!hasBlocking)
+        {
+            <div class="fn-check-item">
+                <div class="fn-check-icon ok"><i class="bi bi-check-lg" style="font-size:11px;"></i></div>
+                <span class="fn-check-label">Tất cả điều kiện bổ sung</span>
+                <span class="fn-check-status ok">Đạt</span>
+            </div>
+        }
+
+    </div>
+</div>
+
+<!-- BLOCKING -->
+@if (hasBlocking)
+{
+    <div class="fn-blocking-card">
+        <div class="fn-blocking-title">
+            <i class="bi bi-exclamation-circle-fill"></i>
+            Không thể hoàn tất do:
+        </div>
+
+        @foreach (var r in Model.Data.Finalization.BlockingReasons)
+        {
+            <div class="fn-blocking-item">
+                <i class="bi bi-dot"></i>
+                @r
+            </div>
+        }
+    </div>
+}
+
+<!-- ── Final warning ── -->
+<div class="fn-warning-card">
+    <div class="fn-warning-icon-wrap">
+        <i class="bi bi-shield-exclamation"></i>
+    </div>
+    <div class="fn-warning-body">
+        <div class="fn-warning-title">Cảnh báo hành động cuối cùng</div>
+        <ul class="fn-warning-list">
+            <li>Toàn bộ dữ liệu sẽ ở chế độ chỉ đọc</li>
+            <li>Hành động này <strong>không thể hoàn tác</strong></li>
+        </ul>
+    </div>
+</div>
+
+<!-- ── Action card ── -->
+<div class="fn-action-card @(isLocked ? "not-ready" : (canFinalize ? "ready" : "not-ready"))">
+    <div class="fn-action-icon @(isLocked ? "gray" : (canFinalize ? "green" : "gray"))">
+        <i class="bi @(canFinalize ? "bi-check-circle" : "bi-hourglass-split")" style="font-size:22px;"></i>
+    </div>
+    <div class="fn-action-status-title">
+        @if (isLocked)
+        {
+            <span>Cuộc thi đã hoàn tất</span>
+        }
+        else if (canFinalize)
+        {
+
+            <span>Sẵn sàng để khóa cuộc thi</span>
+        }
+        else
+        {
+
+            <span>Chưa đủ điều kiện hoàn tất</span>
+        }
+    </div>
+    <div class="fn-action-status-desc">
+        @if (!useVoting)
+        {
+            <span>Không yêu cầu bình chọn cho chế độ này.</span>
+        }
+        else if (!useJudge)
+        {
+
+            <span>Không yêu cầu chấm điểm cho chế độ này.</span>
+        }
+        else
+        {
+
+            <span>Hoàn thành các điều kiện trong danh sách xác minh.</span>
+        }
+    </div>
+
+    <form method="post" asp-page-handler="Finalize" asp-route-competitionId="@Model.CompetitionId" style="margin:0;">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="CompetitionId" />
+        <button type="button" id="btnFinalize" class="fn-btn-finalize"
+                @(canFinalize && !isLocked ? "" : "disabled")>
+            <i class="bi bi-lock-fill" style="font-size:13px;"></i>
+            Kết thúc cuộc thi
+        </button>
+    </form>
+</div>
+
+<!-- ── Confirm modal ── -->
+<div class="fn-modal-backdrop" id="fnModalBackdrop">
+    <div class="fn-modal">
+        <div class="fn-modal-header">
+            <h3>
+                <i class="bi bi-exclamation-triangle-fill" style="font-size:16px;color:#a32d2d;"></i>
+                Xác nhận hoàn tất
+            </h3>
+            <button class="fn-modal-close" onclick="closeModal()">&#x2715;</button>
+        </div>
+        <div class="fn-modal-body">
+            <div class="fn-warn-box">
+                <div class="fn-warn-label">Cảnh báo</div>
+                Hành động này <strong>không thể hoàn tác</strong> sau khi xác nhận.
+            </div>
+            <p class="fn-confirm-text">
+                Bạn có chắc chắn muốn hoàn tất cuộc thi này không?
+                Hành động này sẽ <strong>khóa toàn bộ dữ liệu</strong>, bao gồm bài nộp, điểm số và bảng xếp hạng.
+                Sau khi hoàn tất, hệ thống sẽ chuyển cuộc thi sang trạng thái <strong>read-only</strong> và không thể hoàn tác.
+            </p>
+        </div>
+        <div class="fn-modal-footer">
+            <button class="fn-btn-cancel" onclick="closeModal()">Hủy bỏ</button>
+            <button class="fn-btn-confirm" id="confirmFinalizeBtn">
+                <i class="bi bi-check2-circle" style="font-size:14px;"></i>
+                Đồng ý hoàn tất
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const backdrop   = document.getElementById('fnModalBackdrop');
+        const btnFin     = document.getElementById('btnFinalize');
+        const confirmBtn = document.getElementById('confirmFinalizeBtn');
+        const form = document.querySelector('form');
+
+        if (btnFin && !btnFin.disabled) {
+            btnFin.addEventListener('click', () => {
+                backdrop.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            });
+        }
+
+        if (confirmBtn) {
+            confirmBtn.addEventListener('click', () => {
+                if (!form) return;
+
+                // chống spam click
+                confirmBtn.disabled = true;
+
+                // đổi UI loading
+                confirmBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Đang xử lý...';
+
+                // submit
+                form.submit();
+            });
+        }
+
+        function closeModal() {
+            backdrop.classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+         setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.classList.remove('show');
+                el.classList.add('hide');
+            });
+        }, 20000);
+             window.addEventListener('pageshow', () => {
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="bi bi-check2-circle"></i> Đồng ý hoàn tất';
+            }
+        });
+    </script>
+}
